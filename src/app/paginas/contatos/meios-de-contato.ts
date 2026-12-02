@@ -1,18 +1,21 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { LucideCopy, LucideMail, LucideMessageCircle, LucidePhone } from '@lucide/angular';
+import { LucideCopy, LucideMail, LucidePhone } from '@lucide/angular';
 
 import { AvisosService } from '../../nucleo/avisos.service';
 import { copiarTexto } from '../../nucleo/copiar';
+import { BotaoWhatsapp } from '../../layout/whatsapp/botao-whatsapp';
 import { BotaoIcone } from '../../ui/botao-icone/botao-icone';
 import { formatarTelefone, linkTelefone } from './contatos.tipos';
 
 /**
  * E-mail e telefone do cabeçalho do detalhe, cada um com as ações: abrir (e-mail / ligar) e
- * copiar. O WhatsApp integrado chega na Fase 2: o botão fica visível e diz isso.
+ * copiar.
+ * No detalhe do contato (`contato` informado), o botão do WhatsApp conversa sem sair do CRM; a
+ * empresa não é contato e não tem o botão.
  */
 @Component({
   selector: 'app-meios-de-contato',
-  imports: [BotaoIcone, LucideMail, LucidePhone],
+  imports: [BotaoIcone, BotaoWhatsapp, LucideMail, LucidePhone],
   template: `
     @if (email(); as endereco) {
       <div class="meio">
@@ -42,17 +45,13 @@ import { formatarTelefone, linkTelefone } from './contatos.tipos';
           rotulo="Copiar telefone"
           (click)="copiar(telefoneFormatado(), 'Telefone copiado.')"
         ></button>
-        <button
-          appBotaoIcone
-          type="button"
-          tamanho="sm"
-          variante="contorno"
-          class="meio__em-breve"
-          aria-disabled="true"
-          [icone]="icones.whatsapp"
-          rotulo="WhatsApp (chega na Fase 2)"
-          (click)="avisarWhatsapp()"
-        ></button>
+        @if (contato(); as dono) {
+          <app-botao-whatsapp
+            [contato]="{ id: dono.id, nome: dono.nome, telefone: numero }"
+            tamanho="sm"
+            somenteIcone
+          />
+        }
       </div>
     }
     @if (!email() && !telefone()) {
@@ -92,10 +91,6 @@ import { formatarTelefone, linkTelefone } from './contatos.tipos';
       }
     }
 
-    .meio__em-breve {
-      opacity: 0.55;
-    }
-
     .meio__vazio {
       color: var(--cor-texto-fraco);
       font: var(--fonte-corpo-sm);
@@ -107,10 +102,12 @@ export class MeiosDeContato {
   readonly email = input<string | null>(null);
   /** E.164 só com dígitos. */
   readonly telefone = input<string | null>(null);
+  /** Quem é dono do telefone, quando é um contato: liga o botão de WhatsApp. */
+  readonly contato = input<{ readonly id: string; readonly nome: string } | null>(null);
 
   private readonly avisos = inject(AvisosService);
 
-  protected readonly icones = { copiar: LucideCopy, whatsapp: LucideMessageCircle };
+  protected readonly icones = { copiar: LucideCopy };
   protected readonly linkTelefone = linkTelefone;
   protected readonly telefoneFormatado = computed(() => formatarTelefone(this.telefone()));
 
@@ -120,11 +117,5 @@ export class MeiosDeContato {
     } else {
       this.avisos.erro('Não deu para copiar: selecione o texto e copie à mão.');
     }
-  }
-
-  protected avisarWhatsapp(): void {
-    this.avisos.info('Conversar pelo WhatsApp sem sair do CRM chega na Fase 2.', {
-      chave: 'whatsapp',
-    });
   }
 }

@@ -145,6 +145,9 @@ describe('DetalheNegocio', () => {
     expect(titulo).toContain('Grupo Castro — piloto');
     expect(titulo).toContain('Proposta');
     expect(raiz.querySelector('a[href="/contatos/c1"]')?.textContent).toContain('Leandro Castro');
+    expect(
+      raiz.querySelector('button[aria-label="Conversar pelo WhatsApp com Leandro Castro"]'),
+    ).not.toBeNull();
     expect(raiz.querySelector('a[href="/empresas/e1"]')?.textContent).toContain('Grupo Castro');
     expect(raiz.textContent).toContain('(11) 98765-4321');
     expect(raiz.textContent).toContain('Estratégico');

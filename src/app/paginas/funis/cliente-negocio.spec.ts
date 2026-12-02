@@ -100,6 +100,12 @@ describe('ClienteNegocio (aba Cliente do negócio)', () => {
     });
     const link = contato.querySelector<HTMLAnchorElement>('a[href="/contatos/' + CONTATO + '"]');
     expect(link?.textContent?.trim()).toBe('Abrir e editar');
+    // WhatsApp integrado ao lado do telefone (e do ligar).
+    expect(
+      contato.querySelector(
+        '.ficha__telefone button[aria-label="Conversar pelo WhatsApp com Ana Beatriz Lopes"]',
+      ),
+    ).not.toBeNull();
   });
 
   it('mostra a empresa do contato com os campos personalizados dela', async () => {

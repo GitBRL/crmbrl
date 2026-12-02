@@ -148,6 +148,13 @@ describe('DetalheContato (/contatos/:id)', () => {
     expect(texto()).toContain('Webhook · Disparos BRL');
     expect(texto()).toContain('Negócios (3)');
     expect(document.title).toBe('Ana Beatriz Lopes · BRL CRM');
+    // WhatsApp integrado no lugar do botão "chega na Fase 2".
+    expect(texto()).not.toContain('Fase 2');
+    expect(
+      tela().querySelector(
+        'app-meios-de-contato button[aria-label^="Conversar pelo WhatsApp com"]',
+      ),
+    ).not.toBeNull();
   });
 
   it('a aba Negócios mostra a jornada com "Veio de" e "Gerou"', async () => {

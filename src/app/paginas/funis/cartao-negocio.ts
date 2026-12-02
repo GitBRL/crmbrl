@@ -3,13 +3,18 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   output,
+  signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideCalendarCheck, LucideGripVertical, LucideTriangleAlert } from '@lucide/angular';
 
 import { formatarMoeda, formatarTempoRelativo } from '../../nucleo/formatos';
+import { BotaoWhatsapp } from '../../layout/whatsapp/botao-whatsapp';
+import { usuarioUsaAtendimento } from '../../nucleo/ligacoes/ligacao.service';
+import { SessaoService } from '../../nucleo/sessao/sessao.service';
 import { SeloTemperatura } from '../../nucleo/sdr/selo-temperatura';
 import { Avatar } from '../../ui/avatar/avatar';
 import { Botao } from '../../ui/botao/botao';
@@ -40,6 +45,7 @@ export type AcaoCartao =
   imports: [
     Avatar,
     Botao,
+    BotaoWhatsapp,
     LucideCalendarCheck,
     LucideGripVertical,
     LucideTriangleAlert,
@@ -241,6 +247,14 @@ export type AcaoCartao =
         </app-selo>
       </div>
     </article>
+    @if (whatsappAberto()) {
+      <app-botao-whatsapp
+        semBotao
+        iniciarAoMontar
+        [contato]="negocio().contato"
+        (concluido)="whatsappAberto.set(false)"
+      />
+    }
   `,
   styleUrl: './cartao-negocio.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -274,6 +288,9 @@ export class CartaoNegocio {
   /** O foco saiu do botão "Mover" (o quadro solta o cartão pego, se for este). */
   readonly saiuDoMover = output<void>();
 
+  private readonly sessao = inject(SessaoService);
+  /** Menu "Conversar pelo WhatsApp": o fluxo do botão roda sem botão visível. */
+  protected readonly whatsappAberto = signal(false);
   protected readonly idResumo = computed(() => `cartao-${this.negocio().id}-resumo`);
   /** Lead do Marketing costuma ter o nome do contato como título: não repete. */
   protected readonly mostrarContato = computed(() => {
@@ -314,6 +331,9 @@ export class CartaoNegocio {
   protected readonly itensMenu = computed<ItemMenuAcoes[]>(() => {
     const negocio = this.negocio();
     const itens: ItemMenuAcoes[] = [{ id: 'abrir', rotulo: 'Abrir detalhes' }];
+    if (negocio.contato.telefone && usuarioUsaAtendimento(this.sessao.usuario())) {
+      itens.push({ id: 'whatsapp', rotulo: 'Conversar pelo WhatsApp' });
+    }
     if (this.oferecerAssumir()) {
       itens.push({ id: 'assumir', rotulo: 'Assumir' });
     }
@@ -364,6 +384,8 @@ export class CartaoNegocio {
   protected escolher(item: ItemMenuAcoes): void {
     if (item.id === 'abrir' || item.id === 'assumir') {
       this.acao.emit({ tipo: item.id });
+    } else if (item.id === 'whatsapp') {
+      this.whatsappAberto.set(true);
     } else if (item.id.startsWith('mover:')) {
       this.acao.emit({ tipo: 'mover', etapaId: item.id.slice('mover:'.length) });
     }

@@ -255,6 +255,8 @@ export interface CanalDoAtendimento {
   readonly nome: string;
   readonly ativo: boolean;
   readonly disponivel: boolean;
+  /** WhatsApp: número conectado; oficial: sem erro registrado; outros canais: `null` (R12.19). */
+  readonly conectado?: boolean | null;
   readonly filaPadrao: ResumoFila | null;
   readonly situacaoHorario: {
     readonly aberto: boolean;
@@ -373,4 +375,14 @@ export interface VariaveisDoTemplate {
 export interface EnvioDeTemplate {
   readonly templateId: string;
   readonly variaveis?: VariaveisDoTemplate;
+}
+
+/** `POST /atendimento/conversas` (`IniciarConversaDto`): começar conversa pelo contato. */
+export interface NovaConversa {
+  readonly canalId: string;
+  readonly contatoId: string;
+  readonly texto?: string;
+  readonly arquivoId?: string;
+  readonly template?: EnvioDeTemplate;
+  readonly assunto?: string;
 }

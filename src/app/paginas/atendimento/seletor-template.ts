@@ -22,7 +22,7 @@ import { Selo } from '../../ui/selo/selo';
 import { ROTULO_CATEGORIA_TEMPLATE } from '../configuracoes/canais/apresentacao';
 import type { TemplateDoCanal } from '../configuracoes/canais/canais.modelos';
 import { AtendimentoApi } from './atendimento.api';
-import type { MensagemDaConversa, TemplatesDaConversa } from './atendimento.tipos';
+import type { EnvioDeTemplate, MensagemDaConversa, TemplatesDaConversa } from './atendimento.tipos';
 import {
   aceitaDoCabecalho,
   exigeMidia,
@@ -49,11 +49,22 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SeletorTemplate {
-  readonly conversaId = input.required<string>();
+  /** Conversa existente (templates de `/conversas/:id/templates`). */
+  readonly conversaId = input<string | null>(null);
+  /**
+   * Conversa ainda inexistente: os templates vêm do canal (`/canais/:id/templates`) e o envio é
+   * de quem usa o seletor (`envio`), que cria a conversa.
+   */
+  readonly canalId = input<string | null>(null);
+  readonly envio = input<
+    ((dados: { template: EnvioDeTemplate; arquivoId?: string }) => Promise<void>) | null
+  >(null);
   /** Muda quando a conversa muda de estado (a lista é buscada de novo). */
   readonly versao = input<unknown>(null);
 
   readonly enviado = output<MensagemDaConversa>();
+  /** O `envio` do modo "canal" deu certo. */
+  readonly concluido = output<void>();
   /** A API recusou o envio com 422 (janela, opt-out…): a conversa deve ser relida. */
   readonly recusado = output<ErroApi>();
 
@@ -109,6 +120,7 @@ export class SeletorTemplate {
   constructor() {
     effect(() => {
       this.conversaId();
+      this.canalId();
       this.versao();
       untracked(() => {
         this.escolhido.set(null);
@@ -121,7 +133,16 @@ export class SeletorTemplate {
     this.erroCarga.set(null);
     this.dados.set(null);
     try {
-      this.dados.set(await firstValueFrom(this.api.templates(this.conversaId())));
+      const canal = this.canalId();
+      const conversa = this.conversaId();
+      if (!canal && !conversa) {
+        return;
+      }
+      this.dados.set(
+        await firstValueFrom(
+          canal ? this.api.templatesDoCanal(canal) : this.api.templates(conversa!),
+        ),
+      );
     } catch (falha) {
       this.erroCarga.set(erroDaApi(falha));
     }
@@ -171,10 +192,17 @@ export class SeletorTemplate {
         arquivoId = (await this.api.enviarArquivo(arquivo)).id;
       }
       const variaveis = variaveisDoEnvio(template, this.rascunho());
-      const mensagem = await this.api.enviar(this.conversaId(), {
+      const dados = {
         template: { templateId: template.id, variaveis },
         ...(arquivoId ? { arquivoId } : {}),
-      });
+      };
+      const envio = this.envio();
+      if (this.canalId() && envio) {
+        await envio(dados);
+        this.concluido.emit();
+        return;
+      }
+      const mensagem = await this.api.enviar(this.conversaId()!, dados);
       this.escolhido.set(null);
       this.arquivo.set(null);
       this.enviado.emit(mensagem);
