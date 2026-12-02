@@ -6,6 +6,7 @@ import {
   repetidaPelaDecisao,
   rotuloDaOrigem,
   textoDoEvento,
+  textoDoFollowUp,
   textoDoSeloIa,
 } from './sdr.apresentacao';
 import { decisaoDeTeste } from './sdr-de-teste';
@@ -115,5 +116,32 @@ describe('apresentação do SDR com IA', () => {
     expect(repetidaPelaDecisao({ direcao: 'SISTEMA', autorTipo: 'IA' })).toBe(true);
     expect(repetidaPelaDecisao({ direcao: 'SISTEMA', autorTipo: 'USUARIO' })).toBe(false);
     expect(repetidaPelaDecisao({ direcao: 'SAIDA', autorTipo: 'IA' })).toBe(false);
+  });
+});
+
+describe('follow-up do SDR (R31.26)', () => {
+  it('a decisão FOLLOW_UP vira aviso com o título da API', () => {
+    expect(
+      textoDoEvento(decisaoDeTeste({ tipo: 'FOLLOW_UP', titulo: 'Follow-up 2 de 3 enviado' })),
+    ).toBe('IA: Follow-up 2 de 3 enviado.');
+  });
+
+  it('textoDoFollowUp: próxima tentativa, ao terminar e sem agendamento', () => {
+    const futuro = new Date(Date.now() + 3 * 3_600_000).toISOString();
+    expect(textoDoFollowUp(null)).toBeNull();
+    expect(
+      textoDoFollowUp({ enviados: 0, total: 3, proximoEm: null, proximaAcao: 'TENTATIVA' }),
+    ).toBeNull();
+    expect(
+      textoDoFollowUp({ enviados: 1, total: 3, proximoEm: futuro, proximaAcao: 'TENTATIVA' }),
+    ).toBe('Follow-up 2 de 3: em 3 h');
+    const fim = textoDoFollowUp({
+      enviados: 3,
+      total: 3,
+      proximoEm: futuro,
+      proximaAcao: 'AO_TERMINAR',
+      aoTerminar: 'ENCERRAR',
+    });
+    expect(fim).toContain('Sem resposta: resolver a conversa em ');
   });
 });

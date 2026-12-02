@@ -254,6 +254,8 @@ describe('BI (página)', () => {
     expect(raiz.textContent).toContain('Conversas da IA por dia');
     expect(raiz.textContent).toContain('Tokens gastos por dia');
     expect(raiz.textContent).toContain('Motivos das passagens');
+    expect(raiz.textContent).toContain('Follow-ups enviados');
+    expect(raiz.textContent).toContain('Responderam ao follow-up');
     expect(grafico.opcoes.length).toBeGreaterThanOrEqual(4);
     // Sem a coluna de tokens (quem não vê o custo), o bloco some.
     const semCusto = {
