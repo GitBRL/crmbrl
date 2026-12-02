@@ -1,7 +1,9 @@
 import type { MensagemConversa } from '../../ui/mensagens/mensagens';
 import type { VarianteSelo } from '../../ui/selo/selo';
+import { formatarDataHora, formatarTempoRelativo } from '../formatos';
 import type {
   DecisaoDoSdr,
+  FollowUpDoSdr,
   ModoSdr,
   SdrDaConversa,
   SituacaoSdr,
@@ -125,6 +127,8 @@ export function textoDoEvento(decisao: DecisaoDoSdr): string | null {
       return `IA: ${fim(decisao.titulo)}${decisao.motivo && decisao.titulo === 'Passou para a equipe' ? ` Motivo: ${encurtar(decisao.motivo, 160)}` : ''}${resumoDe(decisao)}`;
     case 'DEVOLVIDA':
       return fim(decisao.titulo);
+    case 'FOLLOW_UP':
+      return `IA: ${fim(decisao.titulo)}`;
     case 'BLOQUEIO':
     case 'FALHA':
       return `IA: ${fim(decisao.titulo)}`;
@@ -172,4 +176,30 @@ export function repetidaPelaDecisao(dto: {
 /** A IA está atendendo esta conversa (selo). */
 export function iaAtendendo(sdr: SdrDaConversa | null | undefined): boolean {
   return sdr?.situacao === 'ATIVA';
+}
+
+/** Rótulos das ações "ao terminar" do follow-up, no tempo do verbo da faixa ("vai resolver…"). */
+const ACAO_AO_TERMINAR: Readonly<Record<NonNullable<FollowUpDoSdr['aoTerminar']>, string>> = {
+  MANTER: 'deixar com a IA',
+  ENCERRAR: 'resolver a conversa',
+  PASSAR_EQUIPE: 'passar para a equipe',
+  DESQUALIFICAR: 'desqualificar o lead',
+};
+
+/**
+ * A linha do follow-up na faixa SDR: "Follow-up 2 de 3: em 4 h" ou
+ * "Sem resposta: resolver a conversa em 12/12/2026 10:00"; `null` sem follow-up agendado.
+ */
+export function textoDoFollowUp(followUp: FollowUpDoSdr | null | undefined): string | null {
+  if (!followUp || !followUp.proximoEm) {
+    return null;
+  }
+  if (followUp.proximaAcao === 'AO_TERMINAR') {
+    const acao = followUp.aoTerminar
+      ? ACAO_AO_TERMINAR[followUp.aoTerminar]
+      : 'encerrar o follow-up';
+    return `Sem resposta: ${acao} em ${formatarDataHora(followUp.proximoEm)}`;
+  }
+  const proxima = Math.min(followUp.enviados + 1, followUp.total);
+  return `Follow-up ${proxima} de ${followUp.total}: ${formatarTempoRelativo(followUp.proximoEm)}`;
 }

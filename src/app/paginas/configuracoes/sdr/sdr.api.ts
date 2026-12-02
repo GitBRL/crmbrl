@@ -14,13 +14,21 @@ import type {
   CorpoCriterio,
   CriterioSdr,
   GeralSdr,
+  ConfiguracaoFollowUp,
   MensagemSimulador,
   ModoSdr,
+  TemplateFollowUp,
   TurnoSimulador,
   UsoSdr,
   ValorSimulador,
   VersaoArtigo,
 } from './sdr.tipos';
+
+/** `followUp` do pedido do simulador (R31.20): a próxima tentativa; a configuração é opcional. */
+export interface PedidoFollowUpSimulador {
+  readonly tentativa: number;
+  readonly configuracaoFollowUp?: ConfiguracaoFollowUp;
+}
 
 const EVENTOS_DE_LEAD_NOVO: readonly string[] = ['contato.criado', 'conversa.criada'];
 const PASSOS_QUE_ESCREVEM: readonly string[] = ['acao.whatsapp', 'acao.chatbot'];
@@ -71,6 +79,14 @@ export class SdrConfigApi {
 
   definirModo(canalId: string, modo: ModoSdr): Promise<unknown> {
     return firstValueFrom(this.http.put(urlApi('sdr', 'canais', canalId), { modo }));
+  }
+
+  /** Define (ou tira, com `null`) o template do follow-up fora da janela de 24 h do canal. */
+  definirTemplateFollowUp(
+    canalId: string,
+    templateFollowUp: TemplateFollowUp | null,
+  ): Promise<unknown> {
+    return firstValueFrom(this.http.put(urlApi('sdr', 'canais', canalId), { templateFollowUp }));
   }
 
   /** Automações ligadas que mandam mensagem a todo lead novo; falha vira lista vazia. */
@@ -158,9 +174,14 @@ export class SdrConfigApi {
   turnoDoSimulador(
     mensagens: readonly MensagemSimulador[],
     valores: readonly ValorSimulador[],
+    followUp?: PedidoFollowUpSimulador,
   ): Promise<TurnoSimulador> {
     return firstValueFrom(
-      this.http.post<TurnoSimulador>(urlApi('sdr', 'simulador', 'turno'), { mensagens, valores }),
+      this.http.post<TurnoSimulador>(urlApi('sdr', 'simulador', 'turno'), {
+        mensagens,
+        valores,
+        ...(followUp ? { followUp } : {}),
+      }),
     );
   }
 }

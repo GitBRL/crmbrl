@@ -195,6 +195,11 @@ export const PAINEIS_DE_TESTE: Readonly<Record<IdPainel, RespostaPainel>> = {
     [
       cartao('atendidas', 'Atendidas pela IA', 40, { anterior: 30, variacao: 33.3 }),
       cartao('qualificadas', 'Qualificadas', 12, { anterior: 9, variacao: 33.3 }),
+      cartao('followUpsEnviados', 'Follow-ups enviados', 18, { anterior: 10, variacao: 80 }),
+      cartao('responderamAoFollowUp', 'Responderam ao follow-up', 7, {
+        anterior: 4,
+        variacao: 75,
+      }),
       cartao('emAtendimento', 'Em atendimento agora', 4, { melhorQuando: null }),
     ],
     [
@@ -245,7 +250,13 @@ export const PAINEIS_DE_TESTE: Readonly<Record<IdPainel, RespostaPainel>> = {
             categoria: 'pedido_humano',
             motivo: 'Pediu para falar com uma pessoa',
             total: 3,
-            percentual: 100,
+            percentual: 75,
+          },
+          {
+            categoria: 'sem_resposta',
+            motivo: 'Sem resposta ao follow-up',
+            total: 1,
+            percentual: 25,
           },
         ],
       ),

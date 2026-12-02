@@ -13,7 +13,7 @@ import { erroDeFaixas, erroDeInteiro } from './regras-sdr';
 import { chaveDoRotulo, inteiroDoCampo } from './rotulos';
 import { automacoesQueAvisam, SdrConfigApi } from './sdr.api';
 import type { CanalSdr, TurnoSimulador } from './sdr.tipos';
-import { efeitoDaAcao, SimuladorSdr } from './simulador-sdr';
+import { efeitoDaAcao, proximaTentativaSimulada, SimuladorSdr } from './simulador-sdr';
 
 const texto = (e: Element | null | undefined) => e?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
@@ -293,5 +293,39 @@ describe('Simulador do SDR', () => {
     expect(raiz.querySelector('[role=alert]')).not.toBeNull();
     expect((raiz.querySelector('textarea') as HTMLTextAreaElement).value).toBe('Oi');
     expect(raiz.querySelector('[data-teste=analise]')).toBeNull();
+  });
+
+  it('simula o follow-up: pede a próxima tentativa e marca a resposta', async () => {
+    expect(botao('Simular follow-up (o lead não respondeu)').hasAttribute('disabled')).toBe(true);
+    await escrever('Quero Direito');
+    botao('Enviar').click();
+    await esperar();
+    api.turnoDoSimulador.mockResolvedValue({
+      ...TURNO('continuar'),
+      resposta: 'Passando para saber se ficou alguma dúvida.',
+      followUp: { tentativa: 1, total: 3, modo: 'IA' },
+    });
+    botao('Simular follow-up (o lead não respondeu)').click();
+    await esperar();
+    expect(api.turnoDoSimulador.mock.calls[1][2]).toEqual({ tentativa: 1 });
+    expect(texto(raiz)).toContain('Follow-up 1 de 3');
+    botao('Simular follow-up (o lead não respondeu)').click();
+    await esperar();
+    expect(api.turnoDoSimulador.mock.calls[2][2]).toEqual({ tentativa: 2 });
+  });
+
+  it('proximaTentativaSimulada conta só os follow-ups depois da última fala do lead', () => {
+    const ia = (followUp: boolean, id: number) => ({
+      id,
+      papel: 'ia' as const,
+      texto: 'x',
+      turno: followUp
+        ? { ...TURNO('continuar'), followUp: { tentativa: id, total: 3, modo: 'IA' as const } }
+        : TURNO('continuar'),
+    });
+    const lead = { id: 9, papel: 'lead' as const, texto: 'oi' };
+    expect(proximaTentativaSimulada([lead, ia(false, 1)])).toBe(1);
+    expect(proximaTentativaSimulada([lead, ia(false, 1), ia(true, 2), ia(true, 3)])).toBe(3);
+    expect(proximaTentativaSimulada([ia(true, 1), lead, ia(false, 2)])).toBe(1);
   });
 });

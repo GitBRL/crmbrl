@@ -3,7 +3,7 @@ import { LucideBot, LucideHand, LucideUndo2 } from '@lucide/angular';
 
 import { Botao } from '../../ui/botao/botao';
 import { Selo } from '../../ui/selo/selo';
-import { ROTULO_SITUACAO, VARIANTE_SITUACAO } from './sdr.apresentacao';
+import { ROTULO_SITUACAO, textoDoFollowUp, VARIANTE_SITUACAO } from './sdr.apresentacao';
 import type { EstadoDoSdr } from './sdr.tipos';
 import { SeloTemperatura } from './selo-temperatura';
 
@@ -61,6 +61,9 @@ import { SeloTemperatura } from './selo-temperatura';
               }
             </div>
           </div>
+          @if (followUp(); as f) {
+            <p class="faixa-sdr__follow-up" data-teste="follow-up">{{ f }}</p>
+          }
           @if (e.qualificacao?.resumo; as resumo) {
             <details class="faixa-sdr__resumo">
               <summary>Resumo da IA para quem continua</summary>
@@ -88,6 +91,10 @@ export class FaixaSdr {
     const situacao = this.estado()?.situacao;
     return situacao ? VARIANTE_SITUACAO[situacao] : 'neutro';
   });
+
+  protected readonly followUp = computed(() =>
+    this.estado()?.situacao === 'ATIVA' ? textoDoFollowUp(this.estado()?.followUp) : null,
+  );
 
   protected readonly rotulo = computed(() => {
     const e = this.estado();

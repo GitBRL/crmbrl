@@ -43,6 +43,11 @@ export const ROTAS_CONFIG_SDR: Routes = [
         loadComponent: () => import('./regras-sdr').then((m) => m.RegrasSdr),
       },
       {
+        path: 'follow-up',
+        title: 'SDR: follow-up',
+        loadComponent: () => import('./follow-up-sdr').then((m) => m.FollowUpSdr),
+      },
+      {
         path: 'simulador',
         title: 'SDR: simulador',
         loadComponent: () => import('./simulador-sdr').then((m) => m.SimuladorSdr),

@@ -3,6 +3,8 @@
  * as conversas e a qualificação ficam em `nucleo/sdr`.
  */
 
+import type { HorarioDeAtendimento } from '../canais/canais.modelos';
+
 export type ModoSdr = 'DESLIGADO' | 'AUTOMATICO' | 'SUGESTAO';
 export type TipoCriterio = 'TEXTO' | 'OPCAO' | 'NUMERO' | 'DATA' | 'SIM_NAO';
 export type AlvoCriterio = 'NENHUM' | 'CONTATO' | 'NEGOCIO';
@@ -54,7 +56,58 @@ export interface CanalSdr {
   readonly tipo: string;
   readonly ativo: boolean;
   readonly modo: ModoSdr;
+  /** Template do WhatsApp oficial para o follow-up fora da janela de 24 h (R31.26). */
+  readonly templateFollowUp?: TemplateFollowUp | null;
 }
+
+/** Follow-up (R31.26): como a tentativa é escrita. */
+export type ModoTentativa = 'IA' | 'TEXTO';
+export type TipoHorarioFollowUp = 'QUALQUER' | 'CANAL' | 'PROPRIO';
+export type AcaoAoTerminar = 'MANTER' | 'ENCERRAR' | 'PASSAR_EQUIPE' | 'DESQUALIFICAR';
+
+export interface TentativaFollowUp {
+  readonly esperaMinutos: number;
+  readonly modo: ModoTentativa;
+  /** Só no modo `IA` (3 a 600 caracteres). */
+  readonly instrucao?: string;
+  /** Só no modo `TEXTO` (2 a 1000 caracteres), com as variáveis das respostas rápidas. */
+  readonly texto?: string;
+}
+
+export interface HorarioFollowUp {
+  readonly tipo: TipoHorarioFollowUp;
+  /** Só no tipo `PROPRIO`; mesmo formato do horário de atendimento do canal. */
+  readonly janela?: HorarioDeAtendimento;
+}
+
+export interface ConfiguracaoFollowUp {
+  readonly ativo: boolean;
+  readonly tentativas: readonly TentativaFollowUp[];
+  readonly horario: HorarioFollowUp;
+  readonly aoTerminar: { readonly esperaMinutos: number; readonly acao: AcaoAoTerminar };
+}
+
+/** Formato de `TemplateParaEnviarDto`: o corpo aceita as mesmas `{{variáveis}}` do texto fixo. */
+export interface TemplateFollowUp {
+  readonly nome: string;
+  readonly idioma: string;
+  readonly variaveis?: { readonly corpo: readonly string[] };
+}
+
+export const ROTULO_ACAO_AO_TERMINAR: Readonly<Record<AcaoAoTerminar, string>> = {
+  MANTER: 'Deixar com a IA',
+  ENCERRAR: 'Resolver a conversa',
+  PASSAR_EQUIPE: 'Passar para a equipe',
+  DESQUALIFICAR: 'Desqualificar o lead',
+};
+
+export const EXPLICACAO_AO_TERMINAR: Readonly<Record<AcaoAoTerminar, string>> = {
+  MANTER: 'A conversa continua com a IA, que responde se o lead voltar.',
+  ENCERRAR:
+    'A conversa é resolvida sem pesquisa de satisfação. Se o lead escrever de novo, começa uma conversa nova e a IA assume.',
+  PASSAR_EQUIPE: 'A conversa vai para a equipe com o resumo da IA, sem mensagem ao lead.',
+  DESQUALIFICAR: 'O lead é desqualificado com o motivo “O lead não respondeu ao follow-up.”',
+};
 
 export interface RegrasPassagem {
   readonly pedidoHumano: boolean;
@@ -81,6 +134,7 @@ export interface ConfiguracaoSdr {
   readonly faixaQuente: number;
   readonly faixaMorno: number;
   readonly regrasPassagem: RegrasPassagem;
+  readonly followUp: ConfiguracaoFollowUp;
   readonly baseVersao: number;
   readonly atualizadoEm: string;
 }
@@ -209,6 +263,12 @@ export interface TurnoSimulador {
   readonly motivoDaTroca: string | null;
   readonly resumo: string | null;
   readonly tokens: { readonly total: number };
+  /** Só na resposta de um follow-up simulado. */
+  readonly followUp?: {
+    readonly tentativa: number;
+    readonly total: number;
+    readonly modo: ModoTentativa;
+  } | null;
 }
 
 /** Automação ativa que manda mensagem a todo lead novo (aviso da aba Canais). */

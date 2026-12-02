@@ -7,7 +7,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { LucideRotateCcw, LucideSend } from '@lucide/angular';
+import { LucideClock, LucideRotateCcw, LucideSend } from '@lucide/angular';
 
 import { type ErroApi, erroDaApi } from '../../../nucleo/api/erro-api';
 import { AreaTexto } from '../../../ui/area-texto/area-texto';
@@ -51,6 +51,17 @@ export const VARIANTE_ACAO: Readonly<Record<AcaoSdr, VarianteSelo>> = {
   desqualificado: 'coral',
   passar_humano: 'ciano',
 };
+
+/** Conta os follow-ups simulados depois da última mensagem do lead e devolve o número da próxima. */
+export function proximaTentativaSimulada(linhas: readonly LinhaSimulador[]): number {
+  let feitos = 0;
+  for (let i = linhas.length - 1; i >= 0 && linhas[i].papel !== 'lead'; i--) {
+    if (linhas[i].turno?.followUp) {
+      feitos++;
+    }
+  }
+  return feitos + 1;
+}
 
 /** Explica, em linguagem simples, o que o SDR faria de verdade neste ponto. */
 export function efeitoDaAcao(acao: AcaoSdr): string | null {
@@ -110,6 +121,11 @@ export function efeitoDaAcao(acao: AcaoSdr): string | null {
             @for (linha of linhas(); track linha.id) {
               <li class="msg" [class.msg--ia]="linha.papel === 'ia'">
                 <span class="msg__autor">{{ linha.papel === 'ia' ? 'SDR (IA)' : 'Lead' }}</span>
+                @if (linha.turno?.followUp; as f) {
+                  <app-selo variante="lima" tamanho="sm" [icone]="iconeFollowUp"
+                    >Follow-up {{ f.tentativa }} de {{ f.total }}</app-selo
+                  >
+                }
                 <p class="msg__texto">{{ linha.texto }}</p>
                 @if (linha.turno; as t) {
                   <div class="analise" [attr.data-teste]="'analise'">
@@ -190,6 +206,7 @@ export function efeitoDaAcao(acao: AcaoSdr): string | null {
                   appBotao
                   type="button"
                   tamanho="sm"
+                  class="botao-quebra"
                   [disabled]="enviando()"
                   (click)="texto.set(s)"
                 >
@@ -212,6 +229,16 @@ export function efeitoDaAcao(acao: AcaoSdr): string | null {
               <div class="rodape">
                 <button
                   appBotao
+                  type="button"
+                  class="botao-quebra"
+                  [icone]="iconeFollowUp"
+                  [disabled]="!podeSimularFollowUp()"
+                  (click)="simularFollowUp()"
+                >
+                  Simular follow-up (o lead não respondeu)
+                </button>
+                <button
+                  appBotao
                   type="submit"
                   variante="invertido"
                   [icone]="iconeEnviar"
@@ -229,6 +256,13 @@ export function efeitoDaAcao(acao: AcaoSdr): string | null {
   `,
   styleUrl: './sdr-comum.scss',
   styles: `
+    /* Rótulos longos: no celular quebram a linha em vez de alargar a tela. */
+    .botao-quebra {
+      max-width: 100%;
+      white-space: normal;
+      text-align: start;
+    }
+
     .conversa {
       display: grid;
       gap: var(--esp-3);
@@ -331,6 +365,7 @@ export class SimuladorSdr {
   private proximoId = 1;
 
   protected readonly iconeEnviar = LucideSend;
+  protected readonly iconeFollowUp = LucideClock;
   protected readonly iconeRecomecar = LucideRotateCcw;
   protected readonly sugestoes = SUGESTOES;
   protected readonly temperatura = ROTULO_TEMPERATURA;
@@ -354,6 +389,12 @@ export class SimuladorSdr {
     () => !this.enviando() && this.texto().trim().length > 0,
   );
 
+  /** Só depois de uma resposta da IA, sem texto do lead pendente. */
+  protected readonly podeSimularFollowUp = computed(() => {
+    const ultima = this.linhas().at(-1);
+    return !this.enviando() && ultima?.papel === 'ia';
+  });
+
   protected percentual(confianca: number): number {
     return Math.round(confianca * 100);
   }
@@ -363,6 +404,32 @@ export class SimuladorSdr {
     this.valores.set([]);
     this.texto.set('');
     this.erro.set(null);
+  }
+
+  /** Pede a próxima tentativa: conta os follow-ups simulados desde a última mensagem do lead. */
+  protected async simularFollowUp(): Promise<void> {
+    if (!this.podeSimularFollowUp()) {
+      return;
+    }
+    const atual = this.linhas();
+    this.erro.set(null);
+    this.enviando.set(true);
+    try {
+      const turno = await this.api.turnoDoSimulador(
+        atual.map(({ papel, texto }) => ({ papel, texto })),
+        this.valores(),
+        { tentativa: proximaTentativaSimulada(atual) },
+      );
+      this.linhas.set([
+        ...atual,
+        { id: this.proximoId++, papel: 'ia', texto: turno.resposta, turno },
+      ]);
+      this.rolar();
+    } catch (falha) {
+      this.erro.set(erroDaApi(falha));
+    } finally {
+      this.enviando.set(false);
+    }
   }
 
   protected async enviar(): Promise<void> {

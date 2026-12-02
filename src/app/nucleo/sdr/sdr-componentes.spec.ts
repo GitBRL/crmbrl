@@ -161,6 +161,23 @@ describe('FaixaSdr', () => {
       b.textContent?.includes(rotulo),
     );
 
+  it('mostra o follow-up agendado só com a IA ativa', async () => {
+    const proximoEm = new Date(Date.now() + 2 * 3_600_000).toISOString();
+    await montar(
+      estadoSdrDeTeste({
+        followUp: { enviados: 0, total: 3, proximoEm, proximaAcao: 'TENTATIVA' },
+      }),
+    );
+    expect(texto(raiz.querySelector('[data-teste=follow-up]'))).toBe('Follow-up 1 de 3: em 2 h');
+    await montar(
+      estadoSdrDeTeste({
+        situacao: 'HUMANO',
+        followUp: { enviados: 0, total: 3, proximoEm, proximaAcao: 'TENTATIVA' },
+      }),
+    );
+    expect(raiz.querySelector('[data-teste=follow-up]')).toBeNull();
+  });
+
   it('IA atendendo: explica e oferece "Assumir"', async () => {
     await montar(estadoSdrDeTeste());
     expect(texto(raiz)).toContain('Modo automático: a IA responde este lead sozinha');

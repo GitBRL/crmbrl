@@ -17,6 +17,7 @@ export type TipoDecisaoSdr =
   | 'PASSOU_HUMANO'
   | 'HUMANO_ASSUMIU'
   | 'DEVOLVIDA'
+  | 'FOLLOW_UP'
   | 'BLOQUEIO'
   | 'FALHA';
 
@@ -91,6 +92,17 @@ export interface SugestaoDoSdr {
   readonly criadoEm: string;
 }
 
+/** Follow-up (R31.26) de uma conversa com a IA ativa: o que já saiu e o que vem a seguir. */
+export interface FollowUpDoSdr {
+  readonly enviados: number;
+  readonly total: number;
+  /** Quando a próxima ação acontece (ISO); nulo = nada agendado. */
+  readonly proximoEm: string | null;
+  readonly proximaAcao: 'TENTATIVA' | 'AO_TERMINAR';
+  /** Ação do "ao terminar" (rótulo para a faixa); campo opcional, a API pode não mandar. */
+  readonly aoTerminar?: 'MANTER' | 'ENCERRAR' | 'PASSAR_EQUIPE' | 'DESQUALIFICAR';
+}
+
 /** `GET /sdr/conversas/:id` (e o que "assumir", "devolver", "aprovar" devolvem). */
 export interface EstadoDoSdr {
   readonly conversaId: string;
@@ -104,6 +116,8 @@ export interface EstadoDoSdr {
   readonly qualificacao: QualificacaoDoSdr | null;
   readonly sugestao: SugestaoDoSdr | null;
   readonly decisoes: readonly DecisaoDoSdr[];
+  /** Nulo ou ausente = sem follow-up agendado. */
+  readonly followUp?: FollowUpDoSdr | null;
   readonly acoes: {
     readonly assumir: boolean;
     readonly devolver: boolean;

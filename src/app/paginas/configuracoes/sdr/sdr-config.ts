@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import {
   LucideBookOpen,
+  LucideClock,
   LucideDynamicIcon,
   LucideGauge,
   LucideListChecks,
@@ -13,7 +14,7 @@ import {
 /**
  * Configurações → SDR com IA (`/configuracoes/sdr…`, só Admin; R31): o que o SDR faz em cada canal
  * e como. Cada parte é uma rota filha: **Canais**, **Persona**, **Base de conhecimento**,
- * **Critérios**, **Temperatura e limites** e **Simulador**.
+ * **Critérios**, **Temperatura e limites**, **Follow-up** e **Simulador**.
  */
 @Component({
   selector: 'app-sdr-config',
@@ -136,6 +137,7 @@ export class SdrConfig {
     { caminho: 'conhecimento', rotulo: 'Base de conhecimento', icone: LucideBookOpen },
     { caminho: 'criterios', rotulo: 'Critérios', icone: LucideListChecks },
     { caminho: 'regras', rotulo: 'Temperatura e limites', icone: LucideGauge },
+    { caminho: 'follow-up', rotulo: 'Follow-up', icone: LucideClock },
     { caminho: 'simulador', rotulo: 'Simulador', icone: LucideFlaskConical },
   ];
 }
