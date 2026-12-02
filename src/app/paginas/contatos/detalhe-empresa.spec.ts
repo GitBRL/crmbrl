@@ -67,6 +67,11 @@ describe('DetalheEmpresa (/empresas/:id)', () => {
     expect(texto()).toContain('Saúde');
     expect(texto()).toContain('Curitiba · PR');
     expect(texto()).toContain('+55 (41) 3021-2202');
+    // Empresa não é contato: sem botão de WhatsApp e sem o aviso da Fase 1.
+    expect(texto()).not.toContain('Fase 2');
+    expect(
+      (harness.routeNativeElement as HTMLElement).querySelector('app-botao-whatsapp'),
+    ).toBeNull();
     expect(texto()).toContain('Pessoas (2)');
     expect(texto()).toContain('1 pessoa nesta empresa');
     const site = harness.routeNativeElement?.querySelector('a[target=_blank]') as HTMLAnchorElement;

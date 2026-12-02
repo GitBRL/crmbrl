@@ -822,6 +822,38 @@ describe('Atividades', () => {
       expect(botao(painel, 'Concluir')).toBeDefined();
     });
 
+    it('atividade de WhatsApp pendente com contato: botão "Conversar pelo WhatsApp" em destaque', async () => {
+      const { painel } = await abrirPainel(
+        atividade('a2', {
+          tipo: 'WHATSAPP',
+          contato: { id: 'c1', nome: 'Beatriz Cardoso', telefone: '5561999990000' },
+        }),
+      );
+      const whats = painel.querySelector<HTMLButtonElement>(
+        'app-botao-whatsapp button[aria-label="Conversar pelo WhatsApp com Beatriz Cardoso"]',
+      );
+      expect(whats).not.toBeNull();
+      expect(whats!.className).toContain('invertido');
+      expect(whats!.disabled).toBe(false);
+    });
+
+    it('contato da atividade sem telefone: o botão de WhatsApp fica desabilitado, com o motivo', async () => {
+      const { painel } = await abrirPainel(
+        atividade('a4', {
+          tipo: 'WHATSAPP',
+          contato: { id: 'c2', nome: 'Caio Prado', telefone: null },
+        }),
+      );
+      const whats = painel.querySelector<HTMLButtonElement>('app-botao-whatsapp button');
+      expect(whats).not.toBeNull();
+      expect(whats!.getAttribute('aria-label')).toContain('contato sem telefone');
+    });
+
+    it('sem contato, a atividade não tem o botão de WhatsApp', async () => {
+      const { painel } = await abrirPainel(atividade('a3', { tipo: 'WHATSAPP', contato: null }));
+      expect(painel.querySelector('app-botao-whatsapp button')).toBeNull();
+    });
+
     it('concluir no painel avisa e recarrega a lista', async () => {
       const detalhe = atividade('a1', { titulo: 'Enviar contrato' });
       const { fixture, painel } = await abrirPainel(detalhe);

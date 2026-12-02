@@ -24,6 +24,7 @@ import { erroDaApi, type ErroApi } from '../../nucleo/api/erro-api';
 import { AvisosService } from '../../nucleo/avisos.service';
 import { ConfirmacaoService } from '../../nucleo/confirmacao.service';
 import { SessaoService } from '../../nucleo/sessao/sessao.service';
+import { BotaoWhatsapp } from '../../layout/whatsapp/botao-whatsapp';
 import { BotaoLigar } from '../../layout/ligacao/botao-ligar';
 import { AreaTexto } from '../../ui/area-texto/area-texto';
 import { Avatar } from '../../ui/avatar/avatar';
@@ -85,6 +86,7 @@ export interface MudancaAtividade {
     Avatar,
     Botao,
     BotaoLigar,
+    BotaoWhatsapp,
     CampoData,
     CampoTexto,
     Dica,

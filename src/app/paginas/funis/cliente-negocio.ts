@@ -13,6 +13,8 @@ import { firstValueFrom } from 'rxjs';
 
 import { type ErroApi, erroDaApi } from '../../nucleo/api/erro-api';
 import { formatarData, formatarDataHora } from '../../nucleo/formatos';
+import { BotaoLigar } from '../../layout/ligacao/botao-ligar';
+import { BotaoWhatsapp } from '../../layout/whatsapp/botao-whatsapp';
 import { BotaoLigarTresc } from '../../layout/tresc-plus/botao-ligar-tresc';
 import { Botao } from '../../ui/botao/botao';
 import { Esqueleto } from '../../ui/esqueleto/esqueleto';
@@ -38,7 +40,16 @@ import { formatarTelefone } from './novo-negocio';
  */
 @Component({
   selector: 'app-cliente-negocio',
-  imports: [Botao, BotaoLigarTresc, Esqueleto, EstadoVazio, RouterLink, Selo],
+  imports: [
+    Botao,
+    BotaoLigar,
+    BotaoLigarTresc,
+    BotaoWhatsapp,
+    Esqueleto,
+    EstadoVazio,
+    RouterLink,
+    Selo,
+  ],
   template: `
     @if (carregando() && !contato()) {
       <div aria-busy="true">
@@ -90,6 +101,15 @@ import { formatarTelefone } from './novo-negocio';
             <dd class="numeros ficha__telefone">
               {{ telefone() || '—' }}
               @if (c.telefone) {
+                <app-botao-whatsapp
+                  [contato]="{ id: c.id, nome: c.nome, telefone: c.telefone }"
+                  tamanho="sm"
+                />
+                <app-botao-ligar
+                  [contato]="{ id: c.id, nome: c.nome, telefone: c.telefone }"
+                  variante="contorno"
+                  tamanho="sm"
+                />
                 <app-botao-ligar-tresc
                   [contatoId]="c.id"
                   [negocioId]="negocioId()"

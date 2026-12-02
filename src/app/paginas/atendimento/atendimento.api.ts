@@ -17,6 +17,7 @@ import type {
   FiltrosConversas,
   MensagemDaConversa,
   NegocioDoContato,
+  NovaConversa,
   NovoNegocioDaConversa,
   PaginaConversas,
   PaginaMensagens,
@@ -136,6 +137,20 @@ export class AtendimentoApi {
   /** Templates aprovados que a conversa pode usar (`suportado: false` nos canais sem templates). */
   templates(id: string): Observable<TemplatesDaConversa> {
     return this.http.get<TemplatesDaConversa>(urlApi('atendimento', 'conversas', id, 'templates'));
+  }
+
+  /** Templates aprovados do canal, para começar uma conversa (mesmo formato do da conversa). */
+  templatesDoCanal(canalId: string): Observable<TemplatesDaConversa> {
+    return this.http.get<TemplatesDaConversa>(
+      urlApi('atendimento', 'canais', canalId, 'templates'),
+    );
+  }
+
+  /** Começa uma conversa pelo contato (R12.16); se já houver uma em aberto no canal, devolve a mesma. */
+  iniciarConversa(dados: NovaConversa): Promise<ConversaDetalhe> {
+    return firstValueFrom(
+      this.http.post<ConversaDetalhe>(urlApi('atendimento', 'conversas'), dados),
+    );
   }
 
   nota(id: string, texto: string): Promise<MensagemDaConversa> {

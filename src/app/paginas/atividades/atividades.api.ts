@@ -54,7 +54,12 @@ export interface Atividade {
   readonly concluidaEm: string | null;
   readonly concluidaPor: PessoaDaAtividade | null;
   readonly canceladaEm: string | null;
-  readonly contato: { readonly id: string; readonly nome: string } | null;
+  readonly contato: {
+    readonly id: string;
+    readonly nome: string;
+    /** E.164 só com dígitos; nulo = sem telefone (o botão de WhatsApp fica desabilitado). */
+    readonly telefone?: string | null;
+  } | null;
   readonly empresa: { readonly id: string; readonly nome: string } | null;
   readonly negocio: {
     readonly id: string;

@@ -1,5 +1,9 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+
+import { entrarComo } from '../../nucleo/sessao/sessao-de-teste';
 
 import { type AcaoCartao, CartaoNegocio } from './cartao-negocio';
 import { ETAPAS, negocioDeTeste } from './funis-de-teste';
@@ -30,7 +34,10 @@ describe('CartaoNegocio', () => {
     raiz.querySelector(seletor)?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    entrarComo('COMERCIAL');
   });
 
   it('mostra título com link para o detalhe, contato, empresa, valor e responsável', () => {
@@ -224,6 +231,46 @@ describe('CartaoNegocio', () => {
       raiz.querySelector('a.cartao__titulo')!.dispatchEvent(evento);
       expect(acoes).toEqual([{ tipo: 'selecionar' }]);
       expect(evento.defaultPrevented).toBe(true);
+    });
+  });
+
+  describe('Conversar pelo WhatsApp (menu do cartão)', () => {
+    const itens = () =>
+      (fixture.componentInstance as unknown as { itensMenu: () => { id: string }[] }).itensMenu();
+    const comTelefone = (telefone: string | null) =>
+      negocioDeTeste('w', PROPOSTA, {
+        contato: { id: 'c9', nome: 'Ana Lopes', email: null, telefone, etiquetas: [] },
+      });
+
+    it('o item aparece quando o cartão tem o telefone do contato', () => {
+      montar(comTelefone('5511999990001'));
+      expect(itens().map((i) => i.id)).toContain('whatsapp');
+    });
+
+    it('sem telefone no cartão, ou para quem não usa o Atendimento, o item não existe', () => {
+      montar(comTelefone(null));
+      expect(itens().map((i) => i.id)).not.toContain('whatsapp');
+      entrarComo('MARKETING');
+      montar(comTelefone('5511999990001'));
+      expect(itens().map((i) => i.id)).not.toContain('whatsapp');
+    });
+
+    it('escolher o item procura a conversa do contato (e abre a janela se não houver)', async () => {
+      const http = TestBed.inject(HttpTestingController);
+      montar(comTelefone('5511999990001'));
+      (fixture.componentInstance as unknown as { escolher: (i: { id: string }) => void }).escolher({
+        id: 'whatsapp',
+      });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const busca = http.expectOne(
+        (p) => p.url === '/api/v1/atendimento/conversas' && p.params.get('contatoId') === 'c9',
+      );
+      busca.flush({ itens: [], total: 0, pagina: 1, porPagina: 1, contadores: {} });
+      await new Promise((r) => setTimeout(r, 0));
+      fixture.detectChanges();
+      expect(raiz.querySelector('app-nova-conversa-whatsapp')).not.toBeNull();
+      http.expectOne('/api/v1/atendimento/canais').flush([]);
     });
   });
 });
