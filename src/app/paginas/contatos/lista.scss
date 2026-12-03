@@ -79,6 +79,24 @@
   font-variant-numeric: tabular-nums;
 }
 
+.lista__selecao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-3);
+  margin-bottom: var(--esp-3);
+  padding: var(--esp-2) var(--esp-3);
+  border: 1px solid var(--cor-borda-forte);
+  border-radius: var(--raio-lg);
+  background: var(--cor-superficie-2);
+}
+
+.lista__selecao-contagem {
+  margin-inline-end: auto;
+  font: var(--fonte-rotulo);
+  font-variant-numeric: tabular-nums;
+}
+
 .pessoa {
   @include c.pessoa;
 

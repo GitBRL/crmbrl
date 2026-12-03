@@ -14,6 +14,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { LucideArrowDown, LucideArrowUp, LucideArrowUpDown } from '@lucide/angular';
 
+import { CaixaSelecao } from '../caixa-selecao/caixa-selecao';
 import { Esqueleto } from '../esqueleto/esqueleto';
 import { gerarId } from '../tipos';
 import { CelulaTabela, type ContextoCelula } from './celula-tabela';
@@ -55,6 +56,9 @@ interface ColunaVisual extends ColunaTabela {
   readonly direcao: DirecaoOrdenacao | null;
 }
 
+/** Id da coluna de seleção em lote (a primeira, só quando a tabela é `selecionavel`). */
+export const COLUNA_SELECAO = '_selecao';
+
 const NOME_DIRECAO: Readonly<Record<DirecaoOrdenacao, string>> = {
   asc: 'crescente',
   desc: 'decrescente',
@@ -82,6 +86,7 @@ const NOME_DIRECAO: Readonly<Record<DirecaoOrdenacao, string>> = {
   imports: [
     NgTemplateOutlet,
     RouterLink,
+    CaixaSelecao,
     Esqueleto,
     LucideArrowDown,
     LucideArrowUp,
@@ -113,6 +118,17 @@ export class Tabela<T = unknown> {
   /** Coluna cujo conteúdo vira o link/botão da linha (padrão: a primeira). */
   readonly colunaPrincipal = input<string | null>(null);
   readonly abrir = output<T>();
+  /**
+   * Seleção em lote: uma caixa por linha (rótulo de `rotuloSelecao`) e, no cabeçalho, "Selecionar
+   * todos desta página". Não muda o clique na linha, a ordenação nem o teclado: a caixa fica por
+   * cima do link esticado, como os outros controles da linha.
+   */
+  readonly selecionavel = input(false, { transform: booleanAttribute });
+  /** Chaves (ver `chave`) das linhas marcadas; podem incluir linhas de outras páginas. */
+  readonly selecionados = model<ReadonlySet<unknown>>(new Set<unknown>());
+  /** Nome acessível da caixa de cada linha: "Selecionar Maria". */
+  readonly rotuloSelecao = input<(linha: T) => string>(() => 'Selecionar linha');
+  protected readonly colunaSelecao = COLUNA_SELECAO;
 
   private readonly celulas = contentChildren(CelulaTabela);
   protected readonly id = gerarId('tabela');
@@ -135,7 +151,18 @@ export class Tabela<T = unknown> {
   protected readonly colunasVisuais = computed<readonly ColunaVisual[]>(() => {
     const ordem = this.ordenacao();
     const principal = this.principal();
-    return this.colunas().map((coluna) => {
+    const colunas: readonly ColunaTabela[] = this.selecionavel()
+      ? [
+          {
+            id: COLUNA_SELECAO,
+            rotulo: 'Seleção',
+            largura: '3.5rem',
+            noCartao: 'mostrar',
+          },
+          ...this.colunas(),
+        ]
+      : this.colunas();
+    return colunas.map((coluna) => {
       const noCartao = coluna.noCartao ?? (coluna.id === principal ? 'titulo' : 'mostrar');
       const direcao = ordem?.coluna === coluna.id ? ordem.direcao : null;
       const classes = [
@@ -146,6 +173,7 @@ export class Tabela<T = unknown> {
         noCartao === 'ocultar' ? 'tabela__celula--ocultar-cartao' : '',
         coluna.rotuloOculto ? 'tabela__celula--sem-rotulo' : '',
         coluna.fixa ? 'tabela__celula--fixa' : '',
+        coluna.id === COLUNA_SELECAO ? 'tabela__celula--selecao' : '',
       ]
         .filter(Boolean)
         .join(' ');
@@ -157,6 +185,18 @@ export class Tabela<T = unknown> {
       };
     });
   });
+
+  /** Quantas linhas desta página estão marcadas. */
+  protected readonly marcadasNaPagina = computed(() => {
+    const marcados = this.selecionados();
+    return this.linhas().filter((linha, i) => marcados.has(this.chave()(linha, i))).length;
+  });
+  protected readonly todasMarcadas = computed(
+    () => this.linhas().length > 0 && this.marcadasNaPagina() === this.linhas().length,
+  );
+  protected readonly algumasMarcadas = computed(
+    () => this.marcadasNaPagina() > 0 && !this.todasMarcadas(),
+  );
 
   protected readonly vazia = computed(() => !this.carregando() && this.linhas().length === 0);
 
@@ -187,6 +227,34 @@ export class Tabela<T = unknown> {
   protected readonly anuncio = computed(() =>
     this.carregando() ? `Carregando ${this.rotulo().toLowerCase()}…` : this.anuncioOrdem(),
   );
+
+  protected estaMarcada(linha: T, indice: number): boolean {
+    return this.selecionados().has(this.chave()(linha, indice));
+  }
+
+  protected marcar(linha: T, indice: number, marcada: boolean): void {
+    const chave = this.chave()(linha, indice);
+    const novo = new Set(this.selecionados());
+    if (marcada) {
+      novo.add(chave);
+    } else {
+      novo.delete(chave);
+    }
+    this.selecionados.set(novo);
+  }
+
+  protected marcarTodas(marcadas: boolean): void {
+    const novo = new Set(this.selecionados());
+    this.linhas().forEach((linha, i) => {
+      const chave = this.chave()(linha, i);
+      if (marcadas) {
+        novo.add(chave);
+      } else {
+        novo.delete(chave);
+      }
+    });
+    this.selecionados.set(novo);
+  }
 
   protected rastrear(indice: number, linha: T): unknown {
     return this.chave()(linha, indice);

@@ -280,6 +280,24 @@ describe('DetalheContato (/contatos/:id)', () => {
     clique.mockRestore();
   });
 
+  it('o líder vê "Prospectar com a IA" (R31.27); o membro não', async () => {
+    await abrir('LIDER_COMERCIAL');
+    responderContato();
+    await processar();
+    responderLinhaDoTempo();
+    await processar();
+    expect(botao('Prospectar com a IA')).toBeDefined();
+  });
+
+  it('o membro não vê "Prospectar com a IA"', async () => {
+    await abrir('COMERCIAL');
+    responderContato();
+    await processar();
+    responderLinhaDoTempo();
+    await processar();
+    expect(botao('Prospectar com a IA')).toBeUndefined();
+  });
+
   it('quem não é Admin não vê "Exportar dados pessoais"', async () => {
     await abrir('COMERCIAL');
     responderContato();

@@ -187,4 +187,107 @@ describe('Contatos (/contatos)', () => {
     const link = harness.routeNativeElement?.querySelector('a.tabela__abrir') as HTMLAnchorElement;
     expect(link.getAttribute('href')).toBe('/empresas/22222222-2222-4222-8222-222222222222');
   });
+
+  describe('seleção em lote para prospectar com a IA (R31.27)', () => {
+    const caixas = () => [
+      ...(harness.routeNativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+        'tbody input[type="checkbox"]',
+      ),
+    ];
+
+    async function abrirComLider() {
+      entrarComo('LIDER_COMERCIAL');
+      await harness.navigateByUrl('/contatos', Contatos);
+      responderApoio();
+      lista().flush(
+        pagina([
+          contatoDeTeste(),
+          contatoDeTeste({ id: '33333333-3333-4333-8333-333333333333', nome: 'Bruno Dias' }),
+        ]),
+      );
+      await estabilizar();
+    }
+
+    it('o líder tem uma caixa por linha ("Selecionar <nome>"), contagem e o botão em lote', async () => {
+      await abrirComLider();
+      expect(caixas().length).toBe(2);
+      const rotulos = [
+        ...(harness.routeNativeElement as HTMLElement).querySelectorAll(
+          'tbody label.caixa__rotulo',
+        ),
+      ].map((l) => l.textContent?.trim());
+      expect(rotulos).toEqual(['Selecionar Ana Beatriz Lopes', 'Selecionar Bruno Dias']);
+      expect(texto()).not.toContain('Prospectar com a IA');
+
+      caixas()[0].click();
+      await processar();
+      expect(texto()).toContain('1 contato selecionado');
+      expect(texto()).toContain('Prospectar com a IA (1)');
+      caixas()[1].click();
+      await processar();
+      expect(texto()).toContain('2 contatos selecionados');
+      expect(texto()).toContain('Prospectar com a IA (2)');
+    });
+
+    it('o membro não vê as caixas', async () => {
+      await harness.navigateByUrl('/contatos', Contatos);
+      responderApoio();
+      lista().flush(pagina([contatoDeTeste()]));
+      await estabilizar();
+      expect(caixas().length).toBe(0);
+      expect(texto()).not.toContain('selecionado');
+    });
+
+    it('a linha continua abrindo o contato e a ordenação mantém a seleção', async () => {
+      await abrirComLider();
+      caixas()[0].click();
+      await processar();
+      const link = harness.routeNativeElement?.querySelector(
+        'a.tabela__abrir',
+      ) as HTMLAnchorElement;
+      expect(link.getAttribute('href')).toBe('/contatos/11111111-1111-4111-8111-111111111111');
+      expect(TestBed.inject(Router).url).toBe('/contatos');
+
+      const ordenar = [
+        ...(harness.routeNativeElement as HTMLElement).querySelectorAll('th button'),
+      ].find((b) => b.textContent?.includes('Nome')) as HTMLButtonElement;
+      ordenar.click();
+      await processar();
+      lista().flush(pagina([contatoDeTeste()]));
+      await estabilizar();
+      expect(texto()).toContain('1 contato selecionado');
+    });
+
+    it('"Limpar seleção" zera; "Prospectar com a IA (N)" abre a janela em lote com N contatos', async () => {
+      await abrirComLider();
+      caixas()[0].click();
+      caixas()[1].click();
+      await processar();
+      const botao = (rotulo: string) =>
+        [...(harness.routeNativeElement as HTMLElement).querySelectorAll('button')].find((b) =>
+          b.textContent?.includes(rotulo),
+        ) as HTMLButtonElement;
+      botao('Prospectar com a IA (2)').click();
+      await processar();
+      http.expectOne('/api/v1/sdr/canais-de-prospeccao').flush([
+        {
+          id: 'c1',
+          nome: 'WhatsApp Vendas',
+          tipo: 'WHATSAPP',
+          restanteHoje: 10,
+          limiteDiario: 60,
+        },
+      ]);
+      await estabilizar();
+      expect(texto()).toContain('Prospectar 2 contatos com a IA');
+      expect(texto()).toContain('2 contatos escolhidos na lista.');
+
+      botao('Cancelar').click();
+      await processar();
+      botao('Limpar seleção').click();
+      await processar();
+      expect(texto()).not.toContain('contatos selecionados');
+      expect(caixas().every((c) => !c.checked)).toBe(true);
+    });
+  });
 });

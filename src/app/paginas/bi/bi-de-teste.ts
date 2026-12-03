@@ -200,9 +200,45 @@ export const PAINEIS_DE_TESTE: Readonly<Record<IdPainel, RespostaPainel>> = {
         anterior: 4,
         variacao: 75,
       }),
+      cartao('prospectados', 'Prospectados pela IA', 25, { anterior: 20, variacao: 25 }),
+      cartao('responderamProspeccao', 'Responderam à prospecção', 9, {
+        anterior: 6,
+        variacao: 50,
+      }),
+      cartao('qualificadosProspeccao', 'Qualificados da prospecção', 3, {
+        anterior: 2,
+        variacao: 50,
+      }),
       cartao('emAtendimento', 'Em atendimento agora', 4, { melhorQuando: null }),
     ],
     [
+      tabela(
+        'porProspeccao',
+        'Por prospecção',
+        [
+          ['nome', 'texto'],
+          ['enviados', 'numero'],
+          ['responderam', 'numero'],
+          ['qualificados', 'numero'],
+          ['taxaDeResposta', 'percentual'],
+        ],
+        [
+          {
+            nome: 'Convite Salus',
+            enviados: 25,
+            responderam: 9,
+            qualificados: 3,
+            taxaDeResposta: 36,
+          },
+          {
+            nome: 'Retomada de leads',
+            enviados: 10,
+            responderam: 2,
+            qualificados: 0,
+            taxaDeResposta: 20,
+          },
+        ],
+      ),
       tabela(
         'porCanal',
         'Por canal',

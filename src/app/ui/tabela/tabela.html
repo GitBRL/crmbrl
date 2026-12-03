@@ -42,7 +42,16 @@
             [style.width]="coluna.largura ?? null"
             [attr.aria-sort]="coluna.ariaSort"
           >
-            @if (coluna.ordenavel) {
+            @if (coluna.id === colunaSelecao) {
+              <app-caixa-selecao
+                rotulo="Selecionar todos desta página"
+                rotuloOculto
+                [valor]="todasMarcadas()"
+                [indeterminado]="algumasMarcadas()"
+                [desabilitado]="vazia() || carregando()"
+                (valorChange)="marcarTodas($event)"
+              />
+            } @else if (coluna.ordenavel) {
               <button
                 type="button"
                 class="tabela__ordenar"
@@ -75,7 +84,7 @@
           <tr role="row" class="tabela__linha tabela__linha--esqueleto">
             @for (coluna of colunasVisuais(); track coluna.id; let j = $index) {
               <td role="cell" [class]="coluna.classes">
-                <app-esqueleto [largura]="larguras[j]" />
+                <app-esqueleto [largura]="larguras[j] ?? '50%'" />
               </td>
             }
           </tr>
@@ -85,7 +94,14 @@
           <tr role="row" class="tabela__linha" [class.tabela__linha--clicavel]="temAbrir()">
             @for (coluna of colunasVisuais(); track coluna.id) {
               <td role="cell" [class]="coluna.classes" [attr.data-rotulo]="coluna.rotulo">
-                @if (temAbrir() && coluna.id === principal()) {
+                @if (coluna.id === colunaSelecao) {
+                  <app-caixa-selecao
+                    [rotulo]="rotuloSelecao()(linha)"
+                    rotuloOculto
+                    [valor]="estaMarcada(linha, i)"
+                    (valorChange)="marcar(linha, i, $event)"
+                  />
+                } @else if (temAbrir() && coluna.id === principal()) {
                   @if (link(); as gerarLink) {
                     <a class="tabela__abrir" [routerLink]="gerarLink(linha)">
                       <ng-container
@@ -116,7 +132,7 @@
         }
         @if (vazia()) {
           <tr role="row" class="tabela__linha-vazia">
-            <td role="cell" [attr.colspan]="colunas().length">
+            <td role="cell" [attr.colspan]="colunasVisuais().length">
               <ng-content select="[tabela-vazio]" />
             </td>
           </tr>

@@ -135,8 +135,17 @@ export interface ConfiguracaoSdr {
   readonly faixaMorno: number;
   readonly regrasPassagem: RegrasPassagem;
   readonly followUp: ConfiguracaoFollowUp;
+  /** Prospecção pela IA (R31.27): limite diário por canal e dias mínimos entre duas prospecções. */
+  readonly prospeccao?: LimitesProspeccao;
   readonly baseVersao: number;
   readonly atualizadoEm: string;
+}
+
+export interface LimitesProspeccao {
+  /** 1 a 500 (padrão 60), somando todas as prospecções do canal. */
+  readonly limiteDiarioPorCanal: number;
+  /** 0 a 365 (padrão 30): dias sem prospectar de novo o mesmo contato. */
+  readonly intervaloMinimoDias: number;
 }
 
 /** O que `PUT /sdr/configuracao` aceita (parcial). */
