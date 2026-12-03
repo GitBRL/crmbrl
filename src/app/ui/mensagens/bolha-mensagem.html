@@ -1,6 +1,15 @@
 @let m = mensagem();
 @if (direcao() === 'SISTEMA') {
   <p class="bolha-sistema">
+    @if (m.ligacao; as ligacao) {
+      <svg
+        class="bolha-sistema__icone"
+        data-ligacao
+        [lucideIcon]="ligacao === 'rejeitada' ? icones.ligacaoRejeitada : icones.ligacaoRecebida"
+        [size]="14"
+        aria-hidden="true"
+      />
+    }
     <span [textContent]="m.texto || ''"></span>
     <time class="bolha-sistema__hora" [attr.datetime]="iso()" [textContent]="hora()"></time>
   </p>

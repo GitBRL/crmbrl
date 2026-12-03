@@ -297,6 +297,37 @@ describe('DetalheWhatsapp (conexão com QR ao vivo, R13)', () => {
     await microtarefas();
   });
 
+  it('Ligações: o interruptor mostra a mensagem, há contador e o PATCH leva os campos', async () => {
+    await abrir();
+    const limites = raiz().querySelector('form[aria-label="Limites e proteções do número"]')!;
+    expect(limites.textContent).toContain('Ligações');
+    expect(limites.querySelector('textarea')).toBeNull();
+    const interruptor = Array.from(limites.querySelectorAll('label')).find((l) =>
+      l.textContent?.includes('Recusar ligações automaticamente'),
+    )!;
+    const caixa = limites.querySelector<HTMLInputElement>(`#${interruptor.getAttribute('for')}`)!;
+    caixa.click();
+    fixture.detectChanges();
+    const texto = limites.querySelector<HTMLTextAreaElement>('textarea')!;
+    expect(texto).not.toBeNull();
+    expect(limites.textContent).toContain('Mensagem ao recusar');
+    texto.value = 'Não atendemos ligações.';
+    texto.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(limites.textContent).toContain('23 de 1000');
+    botao('Salvar limites').click();
+    const pedido = http.expectOne(BASE);
+    expect(pedido.request.body.protecoes).toMatchObject({
+      recusarLigacoes: true,
+      mensagemLigacao: 'Não atendemos ligações.',
+    });
+    pedido.flush(numero());
+    await microtarefas();
+    caixa.click();
+    fixture.detectChanges();
+    expect(limites.querySelector('textarea')).toBeNull();
+  });
+
   it('desconectar e excluir pedem confirmação dizendo o que acontece', async () => {
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await abrir();

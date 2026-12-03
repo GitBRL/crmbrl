@@ -327,6 +327,15 @@ function textoEspecial(
   return null;
 }
 
+/** Aviso de ligação do WhatsApp não oficial (`metadados.ligacaoWhatsapp`). */
+function ligacaoDaMensagem(dto: MensagemDaConversa): 'recebida' | 'rejeitada' | null {
+  const ligacao = dto.metadados?.['ligacaoWhatsapp'];
+  if (!ligacao || typeof ligacao !== 'object') {
+    return null;
+  }
+  return (ligacao as { rejeitada?: unknown }).rejeitada === true ? 'rejeitada' : 'recebida';
+}
+
 /** DTO da API → modelo dos componentes de conversa (DESIGN-SYSTEM §4.6). */
 export function paraMensagemConversa(
   dto: MensagemDaConversa,
@@ -373,6 +382,7 @@ export function paraMensagemConversa(
       : null,
     editada: !!dto.editadaEm,
     excluida: dto.excluida,
+    ligacao: ligacaoDaMensagem(dto),
   };
 }
 
