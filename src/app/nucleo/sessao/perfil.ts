@@ -156,3 +156,12 @@ export function podeImportarContatos(permissoes: Permissoes, perfil: Perfil): bo
     permissoes.importarContatos ?? ['ADMIN', 'C_LEVEL', 'LIDER'].includes(perfil.usuario.papel)
   );
 }
+
+/**
+ * Prospecção pela IA (R31.27): criar, pausar, retomar e cancelar é do Admin e dos líderes (o
+ * C-level só vê; o membro nada). A API continua conferindo.
+ */
+export function podeProspectarComIa(_permissoes: Permissoes, perfil: Perfil): boolean {
+  const { papel } = perfil.usuario;
+  return papel === 'ADMIN' || papel === 'LIDER';
+}

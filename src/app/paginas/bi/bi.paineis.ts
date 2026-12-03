@@ -323,6 +323,22 @@ export const PAINEIS_BI: Readonly<Record<IdPainel, EspecificacaoPainel>> = {
         },
       },
       {
+        // Prospecção pela IA (R31.27): só aparece quando a API manda a tabela.
+        id: 'porProspeccao',
+        tabela: 'porProspeccao',
+        inteiro: true,
+        grafico: {
+          categoria: 'nome',
+          tipoValor: 'numero',
+          orientacao: 'barras',
+          series: [
+            { chave: 'enviados', nome: 'Enviados', cor: 0 },
+            { chave: 'responderam', nome: 'Responderam', cor: 1 },
+            { chave: 'qualificados', nome: 'Qualificados', cor: 2 },
+          ],
+        },
+      },
+      {
         id: 'passagensPorMotivo',
         tabela: 'passagensPorMotivo',
         inteiro: true,

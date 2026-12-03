@@ -214,6 +214,24 @@ export const MODULOS_BASE: readonly ModuloBase[] = [
     ],
   },
   {
+    id: 'prospeccao',
+    rotulo: 'Prospecção com IA',
+    rota: '/prospeccao',
+    grupo: 'relacionamento',
+    // R31.27: o Admin e os líderes criam e acompanham; o C-level só acompanha.
+    papeis: [...DIRECAO, 'LIDER'],
+    status: 'pronto',
+    fase: null,
+    descricao: 'O SDR com IA começa a conversa com contatos da base, um a um ou em lote.',
+    funcionalidades: [
+      'Público por lista de contatos ou por segmento',
+      'Abertura escrita pela IA ou por template aprovado',
+      'Limite por dia, intervalo entre envios e horário de envio',
+      'Pausar, retomar e cancelar a qualquer momento',
+      'Quem respondeu e quem foi qualificado',
+    ],
+  },
+  {
     id: 'chatbot',
     rotulo: 'Chatbot',
     rota: '/chatbot',

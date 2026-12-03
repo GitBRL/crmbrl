@@ -1,4 +1,5 @@
 import {
+  LucideBot,
   LucideCalendarCheck,
   LucideChartPie,
   LucideContact,
@@ -71,6 +72,7 @@ const ICONES: Readonly<Record<string, LucideIcon>> = {
   atividades: LucideCalendarCheck,
   chat: LucideMessageCircle,
   disparos: LucideSend,
+  prospeccao: LucideBot,
   chatbot: LucideMessageSquareText,
   bi: LucideChartPie,
   automacoes: LucideWorkflow,

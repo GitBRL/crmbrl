@@ -10,10 +10,17 @@ import {
   signal,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { LucidePlus, LucideRefreshCw, LucideSlidersHorizontal } from '@lucide/angular';
+import { Router } from '@angular/router';
+import {
+  LucidePlus,
+  LucideRefreshCw,
+  LucideSlidersHorizontal,
+  LucideSparkles,
+} from '@lucide/angular';
 
 import { erroDaApi } from '../../nucleo/api/erro-api';
 import { formatarData, formatarTempoRelativo } from '../../nucleo/formatos';
+import { podeProspectarComIa } from '../../nucleo/sessao/perfil';
 import { SessaoService } from '../../nucleo/sessao/sessao.service';
 import { Avatar } from '../../ui/avatar/avatar';
 import { Botao } from '../../ui/botao/botao';
@@ -27,6 +34,8 @@ import { Seletor, type OpcaoSeletor } from '../../ui/seletor/seletor';
 import { CelulaTabela } from '../../ui/tabela/celula-tabela';
 import { type ColunaTabela, type Ordenacao, Tabela } from '../../ui/tabela/tabela';
 import { gerarId } from '../../ui/tipos';
+import { JanelaProspeccaoLote } from '../prospeccao/janela-prospeccao-lote';
+import type { ResumoProspeccao } from '../prospeccao/prospeccao.tipos';
 import { buscaComAtraso } from './busca-com-atraso';
 import {
   type ConsultaLista,
@@ -74,6 +83,7 @@ const OPCOES_MARKETING: readonly OpcaoFiltro[] = [
     CelulaTabela,
     EstadoVazio,
     FiltrosPilula,
+    JanelaProspeccaoLote,
     Paginacao,
     Selo,
     Seletor,
@@ -92,8 +102,10 @@ export class ListaPessoas {
 
   private readonly api = inject(ContatosApi);
   private readonly sessao = inject(SessaoService);
+  private readonly router = inject(Router);
 
   protected readonly icones = {
+    ia: LucideSparkles,
     novo: LucidePlus,
     tentar: LucideRefreshCw,
     filtros: LucideSlidersHorizontal,
@@ -227,6 +239,15 @@ export class ListaPessoas {
     return quantos ? `Filtros (${quantos} ligados)` : 'Filtros';
   });
 
+  /** Seleção em lote (Admin e líderes, R31.27): ids marcados, também de outras páginas. */
+  protected readonly podeProspectar = computed(() => this.sessao.permite(podeProspectarComIa));
+  protected readonly selecionados = signal<ReadonlySet<unknown>>(new Set<unknown>());
+  protected readonly janelaDeProspeccao = signal(false);
+  protected readonly idsSelecionados = computed(
+    () => [...this.selecionados()] as readonly string[],
+  );
+  protected readonly rotuloSelecao = (contato: Contato): string => `Selecionar ${contato.nome}`;
+
   protected readonly linkDoContato = (contato: Contato) => ['/contatos', contato.id];
 
   constructor() {
@@ -280,6 +301,16 @@ export class ListaPessoas {
       marketing: null,
       uf: null,
     });
+  }
+
+  protected limparSelecao(): void {
+    this.selecionados.set(new Set());
+  }
+
+  protected aoCriarProspeccao(prospeccao: ResumoProspeccao): void {
+    this.janelaDeProspeccao.set(false);
+    this.limparSelecao();
+    void this.router.navigate(['/prospeccao', prospeccao.id]);
   }
 
   protected alternarFiltros(): void {

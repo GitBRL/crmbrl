@@ -66,6 +66,28 @@
 
 <p class="lista__resultado" aria-live="polite">{{ resultado() }}</p>
 
+@if (podeProspectar() && selecionados().size > 0) {
+  <div class="lista__selecao" role="region" aria-label="Ações para os contatos selecionados">
+    <span class="lista__selecao-contagem" role="status">
+      {{ selecionados().size }}
+      {{ selecionados().size === 1 ? 'contato selecionado' : 'contatos selecionados' }}
+    </span>
+    <button
+      appBotao
+      type="button"
+      variante="invertido"
+      tamanho="sm"
+      [icone]="icones.ia"
+      (click)="janelaDeProspeccao.set(true)"
+    >
+      Prospectar com a IA ({{ selecionados().size }})
+    </button>
+    <button appBotao type="button" variante="contorno" tamanho="sm" (click)="limparSelecao()">
+      Limpar seleção
+    </button>
+  </div>
+}
+
 @if (erro(); as falha) {
   <app-estado-vazio
     variante="erro"
@@ -94,6 +116,9 @@
     [ordenacao]="consulta().ordem"
     (ordenacaoChange)="ordenar($event)"
     [link]="linkDoContato"
+    [selecionavel]="podeProspectar()"
+    [(selecionados)]="selecionados"
+    [rotuloSelecao]="rotuloSelecao"
   >
     <ng-template appCelula="nome" [appCelulaDe]="itens()" let-contato>
       <span class="pessoa">
@@ -210,4 +235,12 @@
       [opcoesPorPagina]="opcoesPorPagina"
     />
   }
+}
+
+@if (janelaDeProspeccao()) {
+  <app-janela-prospeccao-lote
+    [contatoIds]="idsSelecionados()"
+    (fechado)="janelaDeProspeccao.set(false)"
+    (criada)="aoCriarProspeccao($event)"
+  />
 }

@@ -136,3 +136,97 @@ describe('Tabela', () => {
     expect(vazia.textContent).toContain('Nenhum contato');
   });
 });
+
+@Component({
+  imports: [Tabela],
+  template: `
+    <app-tabela
+      rotulo="Contatos"
+      [colunas]="colunas"
+      [linhas]="linhas()"
+      [link]="linkDoContato"
+      selecionavel
+      [(selecionados)]="marcados"
+      [rotuloSelecao]="rotuloDaLinha"
+    />
+  `,
+})
+class HospedeiroComSelecao {
+  readonly colunas: ColunaTabela[] = [
+    { id: 'nome', rotulo: 'Nome', ordenavel: true },
+    { id: 'valor', rotulo: 'Valor', alinhar: 'fim' },
+  ];
+  readonly linhas = signal<readonly Contato[]>([
+    { id: 1, nome: 'Maria Souza', email: null, valor: 1500 },
+    { id: 2, nome: 'João Lima', email: null, valor: 800 },
+  ]);
+  readonly marcados = signal<ReadonlySet<unknown>>(new Set());
+  readonly linkDoContato = (contato: Contato) => ['/contatos', contato.id];
+  readonly rotuloDaLinha = (contato: Contato) => `Selecionar ${contato.nome}`;
+}
+
+describe('Tabela com seleção em lote', () => {
+  async function criar() {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(HospedeiroComSelecao);
+    await fixture.whenStable();
+    const raiz = fixture.nativeElement as HTMLElement;
+    return { fixture, raiz, hospedeiro: fixture.componentInstance };
+  }
+  const caixas = (raiz: HTMLElement) => [
+    ...raiz.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]'),
+  ];
+  const cabecalho = (raiz: HTMLElement) =>
+    raiz.querySelector<HTMLInputElement>('thead input[type="checkbox"]')!;
+
+  it('cada linha tem uma caixa com o nome acessível "Selecionar <nome>"; o cabeçalho seleciona a página', async () => {
+    const { raiz } = await criar();
+    expect(caixas(raiz).length).toBe(2);
+    const nomes = [...raiz.querySelectorAll('tbody label.caixa__rotulo')].map((l) =>
+      l.textContent?.trim(),
+    );
+    expect(nomes).toEqual(['Selecionar Maria Souza', 'Selecionar João Lima']);
+    expect(raiz.querySelector('thead label.caixa__rotulo')?.textContent?.trim()).toBe(
+      'Selecionar todos desta página',
+    );
+  });
+
+  it('marcar uma linha guarda o id, deixa o cabeçalho indeterminado e marcar o cabeçalho marca tudo', async () => {
+    const { fixture, raiz, hospedeiro } = await criar();
+    caixas(raiz)[0].click();
+    await fixture.whenStable();
+    expect([...hospedeiro.marcados()]).toEqual([1]);
+    expect(cabecalho(raiz).indeterminate).toBe(true);
+
+    cabecalho(raiz).click();
+    await fixture.whenStable();
+    expect([...hospedeiro.marcados()].sort()).toEqual([1, 2]);
+    expect(cabecalho(raiz).checked).toBe(true);
+    expect(cabecalho(raiz).indeterminate).toBe(false);
+
+    cabecalho(raiz).click();
+    await fixture.whenStable();
+    expect(hospedeiro.marcados().size).toBe(0);
+  });
+
+  it('a seleção sobrevive à troca de página e o link da linha continua na coluna do nome', async () => {
+    const { fixture, raiz, hospedeiro } = await criar();
+    caixas(raiz)[1].click();
+    await fixture.whenStable();
+    hospedeiro.linhas.set([{ id: 3, nome: 'Rita Alves', email: null, valor: 10 }]);
+    await fixture.whenStable();
+    expect([...hospedeiro.marcados()]).toEqual([2]);
+    expect(caixas(raiz)[0].checked).toBe(false);
+    expect(cabecalho(raiz).indeterminate).toBe(false);
+    const link = raiz.querySelector('a.tabela__abrir') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/contatos/3');
+    expect(link.closest('td')?.getAttribute('data-rotulo')).toBe('Nome');
+  });
+
+  it('sem `selecionavel` não aparece nenhuma caixa', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(Hospedeiro);
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('input[type="checkbox"]')).toBeNull();
+  });
+});

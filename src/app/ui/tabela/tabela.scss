@@ -316,6 +316,22 @@
     padding-inline-end: calc(var(--altura-sm) + var(--esp-2));
   }
 
+  // Caixa de seleção em lote: no canto de cima, à esquerda do título do cartão.
+  .tabela__corpo .tabela__celula--selecao {
+    position: absolute;
+    top: var(--esp-3);
+    left: var(--esp-3);
+
+    &::before {
+      content: none;
+    }
+  }
+
+  .tabela__linha:has(.tabela__celula--selecao) .tabela__celula--titulo {
+    min-height: var(--altura-sm);
+    padding-inline-start: calc(var(--altura-sm) + var(--esp-2));
+  }
+
   .tabela__corpo .tabela__celula--ocultar-cartao {
     display: none;
   }

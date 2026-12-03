@@ -256,6 +256,11 @@ describe('BI (página)', () => {
     expect(raiz.textContent).toContain('Motivos das passagens');
     expect(raiz.textContent).toContain('Follow-ups enviados');
     expect(raiz.textContent).toContain('Responderam ao follow-up');
+    // Prospecção pela IA (R31.27): cartões e bloco por prospecção, guiados pelos dados.
+    expect(raiz.textContent).toContain('Prospectados pela IA');
+    expect(raiz.textContent).toContain('Responderam à prospecção');
+    expect(raiz.textContent).toContain('Qualificados da prospecção');
+    expect(raiz.textContent).toContain('Por prospecção');
     expect(grafico.opcoes.length).toBeGreaterThanOrEqual(4);
     // Sem a coluna de tokens (quem não vê o custo), o bloco some.
     const semCusto = {

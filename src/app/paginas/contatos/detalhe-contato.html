@@ -114,6 +114,11 @@
             [contatoId]="contato.id"
             [nome]="contato.nome"
           />
+          <app-botao-prospectar
+            class="perfil__ligar"
+            [contato]="{ id: contato.id, nome: contato.nome, telefone: contato.telefone }"
+            tamanho="sm"
+          />
         }
       </div>
       <div class="perfil__bloco">

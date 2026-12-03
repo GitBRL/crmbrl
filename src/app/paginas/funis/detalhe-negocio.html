@@ -188,6 +188,14 @@
                   [negocioId]="n.id"
                   [nome]="n.contato.nome"
                 />
+                <app-botao-prospectar
+                  [contato]="{
+                    id: n.contato.id,
+                    nome: n.contato.nome,
+                    telefone: n.contato.telefone,
+                  }"
+                  tamanho="sm"
+                />
               }
             </dd>
           </div>

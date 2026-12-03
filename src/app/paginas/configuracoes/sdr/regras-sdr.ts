@@ -234,6 +234,36 @@ export function erroDeFaixas(quente: number, morno: number): string | null {
             </div>
           </app-cartao>
 
+          <app-cartao>
+            <div class="bloco" data-teste="bloco-prospeccao">
+              <h3 class="titulo">Prospecção</h3>
+              <p class="texto">
+                Quando a IA começa a conversa com um contato da base (Prospecção com IA). O limite
+                protege o número do WhatsApp contra bloqueio.
+              </p>
+              <div class="grade">
+                <app-campo-texto
+                  rotulo="Limite diário por canal"
+                  tipo="number"
+                  [minimo]="1"
+                  [maximo]="500"
+                  dica="Prospecções da IA por dia em cada canal, somando todas as campanhas."
+                  [erro]="erroLimiteCanal() ?? erroDoCampo('prospeccao.limiteDiarioPorCanal')"
+                  [(valor)]="limiteCanal"
+                />
+                <app-campo-texto
+                  rotulo="Dias entre duas prospecções do mesmo contato"
+                  tipo="number"
+                  [minimo]="0"
+                  [maximo]="365"
+                  dica="Quem foi prospectado há menos dias que isto é ignorado."
+                  [erro]="erroIntervaloDias() ?? erroDoCampo('prospeccao.intervaloMinimoDias')"
+                  [(valor)]="intervaloDias"
+                />
+              </div>
+            </div>
+          </app-cartao>
+
           @if (erroSalvar(); as falha) {
             <p class="erro" role="alert">Não foi possível salvar. {{ falha.resumo }}</p>
           }
@@ -288,6 +318,8 @@ export class RegrasSdr {
   protected readonly semAvanco = signal<string | number>('');
   protected readonly espera = signal<string | number>('');
   protected readonly modelo = signal<string | null>(null);
+  protected readonly limiteCanal = signal<string | number>(60);
+  protected readonly intervaloDias = signal<string | number>(30);
 
   protected readonly erroQuente = computed(() => erroDeInteiro(this.quente(), 0, 100));
   protected readonly erroMorno = computed(() => erroDeInteiro(this.morno(), 0, 100));
@@ -309,9 +341,15 @@ export class RegrasSdr {
   protected readonly erroMensagens = computed(() => erroDeInteiro(this.mensagens(), 1, 200));
   protected readonly erroSemAvanco = computed(() => erroDeInteiro(this.semAvanco(), 1, 50));
   protected readonly erroEspera = computed(() => erroDeInteiro(this.espera(), 0, 60));
+  protected readonly erroLimiteCanal = computed(() => erroDeInteiro(this.limiteCanal(), 1, 500));
+  protected readonly erroIntervaloDias = computed(() =>
+    erroDeInteiro(this.intervaloDias(), 0, 365),
+  );
   protected readonly podeSalvar = computed(
     () =>
       !this.salvando() &&
+      !this.erroLimiteCanal() &&
+      !this.erroIntervaloDias() &&
       !this.erroQuente() &&
       !this.erroMorno() &&
       !this.erroMinima() &&
@@ -355,6 +393,8 @@ export class RegrasSdr {
     this.semAvanco.set(c.maxMensagensSemAvanco);
     this.espera.set(c.esperaAgrupamentoSegundos);
     this.modelo.set(c.modelo);
+    this.limiteCanal.set(c.prospeccao?.limiteDiarioPorCanal ?? 60);
+    this.intervaloDias.set(c.prospeccao?.intervaloMinimoDias ?? 30);
     this.erroSalvar.set(null);
   }
 
@@ -384,6 +424,10 @@ export class RegrasSdr {
           maxMensagensSemAvanco: Number(this.semAvanco()),
           esperaAgrupamentoSegundos: Number(this.espera()),
           modelo: this.modelo() ?? undefined,
+          prospeccao: {
+            limiteDiarioPorCanal: Number(this.limiteCanal()),
+            intervaloMinimoDias: Number(this.intervaloDias()),
+          },
         }),
       );
       this.uso.set(await this.api.uso().catch(() => this.uso()));

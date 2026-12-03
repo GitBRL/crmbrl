@@ -197,6 +197,12 @@ export const routes: Routes = [
           import('./paginas/disparos/disparos.routes').then((m) => m.ROTAS_DISPAROS),
       },
       {
+        path: 'prospeccao',
+        title: titulo('prospeccao'),
+        loadChildren: () =>
+          import('./paginas/prospeccao/prospeccao.routes').then((m) => m.ROTAS_PROSPECCAO),
+      },
+      {
         path: 'chatbot',
         title: titulo('chatbot'),
         loadChildren: () => import('./paginas/chatbot/chatbot.routes').then((m) => m.ROTAS_CHATBOT),

@@ -19,6 +19,7 @@ import { SessaoService } from '../../nucleo/sessao/sessao.service';
 import { NOME_PRODUTO } from '../../nucleo/titulo-pagina';
 import { Abas, type ItemAba } from '../../ui/abas/abas';
 import { BotaoLigar } from '../../layout/ligacao/botao-ligar';
+import { BotaoProspectar } from '../prospeccao/botao-prospectar';
 import { BotaoLigarTresc } from '../../layout/tresc-plus/botao-ligar-tresc';
 import { Avatar } from '../../ui/avatar/avatar';
 import { Botao } from '../../ui/botao/botao';
@@ -78,6 +79,7 @@ export function motivoSemEdicao(
     BotaoIcone,
     BotaoLigar,
     BotaoLigarTresc,
+    BotaoProspectar,
     Cartao,
     Dica,
     Esqueleto,
