@@ -86,6 +86,10 @@ type AoVivo = Partial<Omit<EstadoDoNumero, 'numeroId' | 'canalId'>> & {
 };
 
 /** Espera máxima ≥ mínima (a API recusa o contrário). */
+const MAXIMO_MENSAGEM_LIGACAO = 1000;
+const MENSAGEM_LIGACAO_PADRAO =
+  'Olá! Por aqui não atendemos ligações. Me conta por mensagem como posso te ajudar que eu já respondo.';
+
 function intervaloValido(grupo: AbstractControl): ValidationErrors | null {
   const minimo = grupo.get('intervaloMinimoSegundos')?.value as number | null;
   const maximo = grupo.get('intervaloMaximoSegundos');
@@ -161,6 +165,7 @@ export class DetalheWhatsapp {
     pausar: LucidePause,
   };
   protected readonly faixas = FAIXAS_WHATSAPP;
+  protected readonly maximoMensagemLigacao = MAXIMO_MENSAGEM_LIGACAO;
   protected readonly ajudaFila = AJUDA_FILA_PADRAO;
   protected readonly tamanhoNome = TAMANHO_MAXIMO_NOME_NUMERO;
   protected readonly tamanhoMotivo = TAMANHO_MAXIMO_MOTIVO_PAUSA;
@@ -216,6 +221,10 @@ export class DetalheWhatsapp {
         ),
         verificarNumero: new FormControl(true, { nonNullable: true }),
         limitarRespostas: new FormControl(false, { nonNullable: true }),
+        recusarLigacoes: new FormControl(false, { nonNullable: true }),
+        mensagemLigacao: new FormControl<string | null>(null, [
+          Validators.maxLength(MAXIMO_MENSAGEM_LIGACAO),
+        ]),
         pausarAposFalhasSeguidas: inteiro(
           FAIXAS_WHATSAPP.pausarAposFalhasSeguidas.minimo,
           FAIXAS_WHATSAPP.pausarAposFalhasSeguidas.maximo,
@@ -587,6 +596,8 @@ export class DetalheWhatsapp {
         digitandoMaximoSegundos: 4,
         verificarNumero: true,
         limitarRespostas: false,
+        recusarLigacoes: false,
+        mensagemLigacao: MENSAGEM_LIGACAO_PADRAO,
         pausarAposFalhasSeguidas: 5,
       },
     });
@@ -637,6 +648,8 @@ export class DetalheWhatsapp {
         digitandoMaximoSegundos: protecoes.digitandoMaximoSegundos!,
         verificarNumero: protecoes.verificarNumero,
         limitarRespostas: protecoes.limitarRespostas,
+        recusarLigacoes: protecoes.recusarLigacoes,
+        mensagemLigacao: protecoes.mensagemLigacao?.trim() || null,
         pausarAposFalhasSeguidas: protecoes.pausarAposFalhasSeguidas!,
       },
     };

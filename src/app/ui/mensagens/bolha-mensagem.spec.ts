@@ -131,6 +131,27 @@ describe('BolhaMensagem', () => {
     expect(host.querySelector('.bolha-sistema time')?.textContent).toBe('10:32');
   });
 
+  it('sistema com ligação: ícone de telefone (recusada = phone-missed, senão phone-incoming)', async () => {
+    const recusada = await criar({
+      direcao: 'SISTEMA',
+      texto: 'Ligação recusada',
+      ligacao: 'rejeitada',
+    });
+    const icone = recusada.host.querySelector('.bolha-sistema svg[data-ligacao]');
+    expect(icone).not.toBeNull();
+    expect(icone?.getAttribute('aria-hidden')).toBe('true');
+    const recebida = await criar({
+      direcao: 'SISTEMA',
+      texto: 'Ligação recebida',
+      ligacao: 'recebida',
+    });
+    const outro = recebida.host.querySelector('.bolha-sistema svg[data-ligacao]');
+    expect(outro).not.toBeNull();
+    expect(outro?.innerHTML).not.toBe(icone?.innerHTML);
+    const comum = await criar({ direcao: 'SISTEMA', texto: 'Conversa transferida' });
+    expect(comum.host.querySelector('svg[data-ligacao]')).toBeNull();
+  });
+
   it('texto: endereços viram links seguros em outra aba; HTML continua texto', async () => {
     const { host } = await criar({ texto: 'Veja www.brl.com.br e <b>isto</b>' });
     const link = host.querySelector<HTMLAnchorElement>('a.bolha__link')!;

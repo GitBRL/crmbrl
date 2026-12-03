@@ -83,6 +83,8 @@ export interface MensagemConversa {
   /** Selo curto ao lado da hora (ex.: "template" nas mensagens de template do WhatsApp oficial). */
   readonly etiqueta?: string | null;
   readonly excluida?: boolean;
+  /** Aviso de ligação do WhatsApp (SISTEMA): `rejeitada` quando o número recusou sozinho. */
+  readonly ligacao?: 'recebida' | 'rejeitada' | null;
 }
 
 export type TipoAnexo = 'imagem' | 'video' | 'audio' | 'documento';

@@ -343,6 +343,25 @@
             />
           </fieldset>
 
+          <fieldset class="formulario__grupo" formGroupName="protecoes">
+            <legend class="formulario__legenda">Ligações</legend>
+            <app-caixa-selecao
+              rotulo="Recusar ligações automaticamente"
+              dica="O WhatsApp não oficial não transporta o áudio das ligações. Sem esta opção, o celular do número toca normalmente e o CRM só registra a ligação na conversa."
+              formControlName="recusarLigacoes"
+            />
+            @if (limitesForm.controls.protecoes.controls.recusarLigacoes.value) {
+              <app-area-texto
+                class="formulario__recuo"
+                rotulo="Mensagem ao recusar"
+                [linhas]="3"
+                [maximoCaracteres]="maximoMensagemLigacao"
+                dica="Enviada ao contato depois de recusar. Deixe vazio para só registrar o aviso na conversa."
+                formControlName="mensagemLigacao"
+              />
+            }
+          </fieldset>
+
           <div class="formulario__acoes">
             <button
               appBotao

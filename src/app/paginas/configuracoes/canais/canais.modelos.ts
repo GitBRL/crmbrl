@@ -66,6 +66,10 @@ export interface ProtecoesDoNumero {
   readonly pausarAposFalhasSeguidas: number;
   /** O limite diário vale também para as respostas a conversas abertas pelo contato. */
   readonly limitarRespostas: boolean;
+  /** Recusa as ligações recebidas (o WhatsApp não oficial não transporta áudio). */
+  readonly recusarLigacoes: boolean;
+  /** Texto enviado ao recusar (até 1000 caracteres); `null` ou vazio = só registra o aviso. */
+  readonly mensagemLigacao: string | null;
 }
 
 export interface PausaDoNumero {

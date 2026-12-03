@@ -246,6 +246,12 @@
   text-align: center;
 }
 
+.bolha-sistema__icone {
+  display: inline-block;
+  margin-right: var(--esp-1);
+  vertical-align: -2px;
+}
+
 .bolha-sistema__hora {
   margin-left: var(--esp-2);
   color: var(--cor-texto-fraco);

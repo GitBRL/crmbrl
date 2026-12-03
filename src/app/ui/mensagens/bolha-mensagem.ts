@@ -10,6 +10,8 @@ import { RouterLink } from '@angular/router';
 import {
   LucideDynamicIcon,
   LucideLockKeyhole,
+  LucidePhoneIncoming,
+  LucidePhoneMissed,
   LucideRotateCcw,
   LucideTriangleAlert,
 } from '@lucide/angular';
@@ -86,6 +88,8 @@ export class BolhaMensagem {
     nota: LucideLockKeyhole,
     alerta: LucideTriangleAlert,
     tentar: LucideRotateCcw,
+    ligacaoRecebida: LucidePhoneIncoming,
+    ligacaoRejeitada: LucidePhoneMissed,
   };
 
   protected readonly direcao = computed(() => this.mensagem().direcao);

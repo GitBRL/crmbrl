@@ -39,6 +39,8 @@ export function numero(ajustes: Partial<NumeroWhatsapp> = {}): NumeroWhatsapp {
       verificarNumero: true,
       pausarAposFalhasSeguidas: 5,
       limitarRespostas: false,
+      recusarLigacoes: false,
+      mensagemLigacao: null,
     },
     pausa: null,
     conectadoEm: '2026-10-26T10:00:00.000Z',
