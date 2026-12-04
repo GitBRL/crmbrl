@@ -51,6 +51,17 @@ router-outlet {
   gap: var(--esp-1);
 }
 
+@include m.abaixo(m.$sm) {
+  .cabecalho__nova-texto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 .sem-acesso {
   display: grid;
   flex: 1;

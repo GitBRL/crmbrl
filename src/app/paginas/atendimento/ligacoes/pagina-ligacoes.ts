@@ -18,9 +18,11 @@ import {
 
 import { erroDaApi, type ErroApi } from '../../../nucleo/api/erro-api';
 import { formatarDataHora } from '../../../nucleo/formatos';
+import { LigacaoService } from '../../../nucleo/ligacoes/ligacao.service';
 import { LigacoesApi } from '../../../nucleo/ligacoes/ligacoes.api';
 import { formatarDuracao } from '../../../nucleo/ligacoes/ligacoes.textos';
 import type { LigacaoDoHistorico } from '../../../nucleo/ligacoes/ligacoes.tipos';
+import { TrescPlusService } from '../../../nucleo/tresc-plus/tresc-plus.service';
 import { TempoRealService } from '../../../nucleo/tempo-real/tempo-real.service';
 import { Botao } from '../../../ui/botao/botao';
 import { BotaoIcone } from '../../../ui/botao-icone/botao-icone';
@@ -50,6 +52,7 @@ import {
   type FiltrosDoHistorico,
   type PeriodoDoHistorico,
 } from './historico.logica';
+import { NovaLigacao } from './nova-ligacao';
 import { marcaDeTempo } from '../painel-ligacao/painel-ligacao.logica';
 
 const POR_PAGINA = 30;
@@ -96,6 +99,7 @@ const FALANTE: Readonly<Record<string, string>> = {
     LucideDynamicIcon,
     RouterLink,
     RouterOutlet,
+    NovaLigacao,
     Selo,
     Seletor,
   ],
@@ -110,12 +114,15 @@ export class PaginaLigacoes {
   private readonly roteador = inject(Router);
   private readonly rota = inject(ActivatedRoute);
   private readonly tempoReal = inject(TempoRealService);
+  private readonly ligacaoService = inject(LigacaoService);
+  private readonly tresc = inject(TrescPlusService);
 
   protected readonly icones = {
     recebida: LucidePhoneIncoming,
     feita: LucidePhoneOutgoing,
     perdida: LucidePhoneMissed,
     filtros: LucideSlidersHorizontal,
+    nova: LucidePhoneOutgoing,
   };
   protected readonly opcoesPeriodo = OPCOES_PERIODO;
   protected readonly opcoesDirecao = OPCOES_DIRECAO;
@@ -126,6 +133,16 @@ export class PaginaLigacoes {
   protected readonly formatarDuracao = formatarDuracao;
   protected readonly idFiltros = 'ligacoes-filtros';
   protected readonly semAcesso = signal(false);
+  protected readonly novaLigacaoAberta = signal(false);
+  /** Há algum meio de ligar: WhatsApp oficial com ligações ou 3C+. */
+  protected readonly podeLigar = computed(
+    () =>
+      (this.ligacaoService.usaAtendimento() && (this.ligacaoService.canais()?.length ?? 0) > 0) ||
+      this.tresc.disponivel(),
+  );
+  protected readonly dicaNova = computed(() =>
+    this.podeLigar() ? null : 'Nenhum canal de ligação disponível. Fale com o Admin.',
+  );
 
   protected readonly filtros = signal<FiltrosDoHistorico>(FILTROS_INICIAIS);
   protected readonly filtrosAbertos = signal(false);
