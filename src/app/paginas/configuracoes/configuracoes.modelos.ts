@@ -1,5 +1,6 @@
 import type { Papel } from '../../nucleo/papeis';
 import type { Area, NivelUsuario } from '../../nucleo/sessao/perfil';
+import type { HorarioDeAtendimento } from './canais/canais.modelos';
 
 /**
  * Contratos da API usados por Configurações (crmbrl-api: usuarios/dto, funis/dto). O detalhe
@@ -34,6 +35,10 @@ export interface Usuario extends UsuarioResumo {
   /** A pessoa usa a verificação em duas etapas (R2.11): o Admin pode redefini-la. */
   readonly doisFatoresAtivo?: boolean;
   readonly telefone: string | null;
+  /** Horário de trabalho em vigor (a agenda sombreia as horas fora dele); o padrão é seg–sex, 08:00–18:00. */
+  readonly horarioDeTrabalho?: HorarioDeAtendimento | null;
+  /** Falso = é o padrão, a pessoa não definiu o seu. */
+  readonly horarioDeTrabalhoDefinido?: boolean;
   /** Nome com que o usuário aparece nas integrações (campo "dono" do recebimento); opcional e único. */
   readonly identificadorIntegracao?: string | null;
   readonly avatarUrl: string | null;

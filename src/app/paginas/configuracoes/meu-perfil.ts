@@ -31,6 +31,7 @@ import { Cartao } from '../../ui/cartao/cartao';
 import { Selo } from '../../ui/selo/selo';
 import { CartaoDoisFatores } from './cartao-dois-fatores';
 import { ConfiguracoesApi } from './configuracoes.api';
+import { HorarioDeTrabalho } from './horario-de-trabalho';
 import { ConectarAo3c } from './conectar-3c';
 import { CartaoPush } from './preferencias-push';
 import { formatarTelefone } from './textos';
@@ -74,6 +75,7 @@ export function problemaDaFoto(arquivo: Pick<File, 'type' | 'size'>): string | n
     CartaoDoisFatores,
     CartaoPush,
     ConectarAo3c,
+    HorarioDeTrabalho,
     Selo,
   ],
   templateUrl: './meu-perfil.html',

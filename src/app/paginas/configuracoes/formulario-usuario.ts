@@ -28,6 +28,7 @@ import { Modal } from '../../ui/modal/modal';
 import { Seletor, type OpcaoSeletor } from '../../ui/seletor/seletor';
 import { gerarId } from '../../ui/tipos';
 import { ConfiguracoesApi } from './configuracoes.api';
+import { HorarioDeTrabalho } from './horario-de-trabalho';
 import type { DadosEdicaoUsuario, DadosNovoUsuario, Usuario } from './configuracoes.modelos';
 import {
   aguardaNovoLider,
@@ -74,7 +75,16 @@ export const OPCOES_PAPEL: readonly OpcaoSeletor<Papel>[] = PAPEIS.map((papel) =
  */
 @Component({
   selector: 'app-formulario-usuario',
-  imports: [ReactiveFormsModule, Modal, Botao, CampoTexto, CampoSenha, Seletor, GrupoOpcoes],
+  imports: [
+    ReactiveFormsModule,
+    Modal,
+    Botao,
+    CampoTexto,
+    CampoSenha,
+    Seletor,
+    GrupoOpcoes,
+    HorarioDeTrabalho,
+  ],
   templateUrl: './formulario-usuario.html',
   styleUrl: './formulario-usuario.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

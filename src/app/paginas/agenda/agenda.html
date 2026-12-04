@@ -1,0 +1,329 @@
+<header class="cabecalho">
+  <div class="cabecalho__texto">
+    <h1 class="cabecalho__titulo">Agenda<span class="tom-fraco">&nbsp;· dos times</span></h1>
+    <p class="cabecalho__frase">
+      Quem está ocupado e quando. Clique num horário vazio para marcar uma reunião.
+    </p>
+  </div>
+  <button
+    appBotao
+    type="button"
+    variante="invertido"
+    class="cabecalho__acao"
+    [icone]="iconeNova"
+    (click)="novaReuniao()"
+  >
+    Nova reunião
+  </button>
+</header>
+
+<section class="barra" aria-label="Navegação da agenda">
+  <div class="barra__navegacao">
+    <button appBotao type="button" variante="contorno" tamanho="sm" (click)="irParaHoje()">
+      Hoje
+    </button>
+    <button
+      appBotaoIcone
+      type="button"
+      [icone]="iconeAnterior"
+      [rotulo]="visao() === 'dia' ? 'Dia anterior' : 'Semana anterior'"
+      (click)="irPara(-1)"
+    ></button>
+    <button
+      appBotaoIcone
+      type="button"
+      [icone]="iconeProximo"
+      [rotulo]="visao() === 'dia' ? 'Próximo dia' : 'Próxima semana'"
+      (click)="irPara(1)"
+    ></button>
+    <h2 class="barra__periodo" aria-live="polite">{{ rotuloDoPeriodo() }}</h2>
+    <app-campo-data
+      class="barra__data"
+      rotulo="Ir para a data"
+      rotuloOculto
+      [valor]="dataDoCampo()"
+      (valorChange)="escolherData($event)"
+    />
+  </div>
+  <app-grupo-opcoes
+    rotulo="Visão"
+    disposicao="pilulas"
+    [opcoes]="opcoesVisao"
+    [valor]="visao()"
+    (valorChange)="escolherVisao($event)"
+  />
+</section>
+
+<section class="filtros" aria-label="Filtros da agenda">
+  <app-seletor
+    class="filtros__setor"
+    rotulo="Setor"
+    placeholder="Todos os setores"
+    permitirVazio
+    [opcoes]="opcoesSetor()"
+    [valor]="setorId()"
+    (valorChange)="escolherSetor($event)"
+  />
+  <app-filtros-pilula
+    rotulo="Tipos de atividade"
+    multipla
+    [opcoes]="opcoesTipo"
+    [selecionados]="tiposFiltrados()"
+    (selecionadosChange)="tiposFiltrados.set($event)"
+  />
+  @if (opcoesPessoa().length > 1) {
+    <details class="filtros__pessoas">
+      <summary>Pessoas{{ pessoaIds().length ? ' (' + pessoaIds().length + ')' : '' }}</summary>
+      <app-filtros-pilula
+        rotulo="Pessoas"
+        multipla
+        [opcoes]="opcoesPessoa()"
+        [selecionados]="pessoaIds()"
+        (selecionadosChange)="pessoaIds.set($event)"
+      />
+    </details>
+  }
+</section>
+
+@if (falha(); as erro) {
+  <app-estado-vazio
+    variante="erro"
+    [falha]="erro"
+    titulo="Não conseguimos carregar a agenda"
+    [texto]="erro.resumo"
+    [codigo]="erro.requisicaoId"
+  >
+    <button appBotao variante="invertido" type="button" (click)="tentarDeNovo()">
+      Tentar de novo
+    </button>
+  </app-estado-vazio>
+} @else if (carregando() && !resposta()) {
+  <div class="carregando" aria-busy="true">
+    <span class="visualmente-oculto" role="status">Carregando a agenda…</span>
+    <app-esqueleto forma="bloco" altura="22rem" />
+  </div>
+} @else if (resposta(); as dados) {
+  @if (dados.usuarios.length === 0) {
+    <app-estado-vazio
+      titulo="Nenhuma pessoa para mostrar"
+      texto="Ajuste o setor ou as pessoas nos filtros."
+    />
+  } @else {
+    @if (legenda().length > 0) {
+      <ul class="legenda" aria-label="Cor de cada pessoa">
+        @for (pessoa of legenda(); track pessoa.nome) {
+          <li class="legenda__item">
+            <span class="legenda__cor pessoa--{{ pessoa.cor }}" aria-hidden="true"></span>
+            {{ pessoa.nome }}
+          </li>
+        }
+      </ul>
+    }
+
+    @if (visao() === 'lista') {
+      <section class="lista" aria-label="Compromissos do período" [attr.aria-busy]="carregando()">
+        @for (dia of diasDaLista(); track dia.chave) {
+          <section class="lista__dia">
+            <h3 class="lista__titulo">{{ dia.rotulo }}</h3>
+            <ul class="lista__itens">
+              @for (linha of dia.itens; track linha.item.id) {
+                <li>
+                  <button
+                    type="button"
+                    class="linha pessoa--{{ linha.cor }}"
+                    [class.bloco--concluido]="linha.item.status === 'CONCLUIDA'"
+                    [attr.aria-label]="linha.rotulo"
+                    (click)="abrirItem(linha.item)"
+                  >
+                    <span class="linha__horario">{{ linha.horario }}</span>
+                    <span class="linha__corpo">
+                      <strong class="linha__titulo">{{ linha.item.titulo }}</strong>
+                      <span class="linha__detalhe">
+                        {{ tipos[linha.item.tipo].rotulo }} · {{ linha.nomeDaPessoa }}
+                        @if (linha.item.contato) {
+                          · {{ linha.item.contato.nome }}
+                        }
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              }
+            </ul>
+          </section>
+        } @empty {
+          <app-estado-vazio
+            titulo="Nada marcado neste período"
+            texto="Use “Nova reunião” para marcar um horário."
+          />
+        }
+      </section>
+    } @else {
+      @if (vazio()) {
+        <p class="dica-vazia" role="status">
+          Nada marcado neste período. Clique num horário livre para marcar uma reunião.
+        </p>
+      }
+      <div
+        #grade
+        class="grade"
+        role="group"
+        aria-label="Grade da agenda"
+        [attr.aria-busy]="carregando()"
+        [style.--altura-hora]="alturaHora"
+        [style.--colunas]="colunas().length"
+      >
+        <div class="grade__interno">
+          <div class="grade__cabecalho">
+            <span class="grade__canto"></span>
+            @for (coluna of colunas(); track coluna.chave) {
+              <div
+                class="grade__titulo"
+                [class.grade__titulo--hoje]="coluna.hoje && visao() === 'semana'"
+              >
+                <strong>{{ coluna.titulo }}</strong>
+                @if (coluna.subtitulo) {
+                  <span>{{ coluna.subtitulo }}</span>
+                }
+              </div>
+            }
+          </div>
+          <div class="grade__corpo">
+            <div class="grade__regua" aria-hidden="true">
+              @for (hora of horas; track hora) {
+                <span class="grade__hora" [style.top]="'calc(' + hora + ' * var(--altura-hora))'">
+                  {{ hora < 10 ? '0' + hora : hora }}:00
+                </span>
+              }
+            </div>
+            @for (coluna of colunas(); track coluna.chave) {
+              <div
+                class="coluna"
+                role="group"
+                [attr.aria-label]="
+                  visao() === 'dia'
+                    ? 'Agenda de ' + coluna.titulo
+                    : coluna.titulo + ' ' + coluna.subtitulo
+                "
+                (pointerdown)="iniciarSelecao($event, coluna)"
+                (pointermove)="moverSelecao($event, coluna)"
+                (pointerup)="terminarSelecao($event, coluna)"
+                (pointercancel)="cancelarSelecao()"
+                (dragover)="sobreColuna($event)"
+                (drop)="soltarNaColuna($event, coluna)"
+              >
+                @for (sombra of coluna.sombras; track $index) {
+                  <span
+                    class="coluna__sombra"
+                    aria-hidden="true"
+                    [style.top.%]="sombra.topo"
+                    [style.height.%]="sombra.altura"
+                  ></span>
+                }
+                @if (faixaDaSelecao(coluna); as faixa) {
+                  <span
+                    class="coluna__selecao"
+                    aria-hidden="true"
+                    [style.top.%]="faixa.topo"
+                    [style.height.%]="faixa.altura"
+                  ></span>
+                }
+                @for (bloco of coluna.blocos; track bloco.item.id) {
+                  <button
+                    type="button"
+                    class="bloco pessoa--{{ bloco.cor }}"
+                    [class.bloco--concluido]="bloco.item.status === 'CONCLUIDA'"
+                    [class.bloco--curto]="bloco.fim - bloco.inicio <= 30"
+                    [style.top.%]="bloco.topo"
+                    [style.height.%]="bloco.altura"
+                    [style.left.%]="(bloco.coluna / bloco.colunas) * 100"
+                    [style.width.%]="100 / bloco.colunas"
+                    [attr.aria-label]="bloco.rotulo"
+                    [attr.title]="bloco.rotulo"
+                    [attr.draggable]="bloco.item.status === 'PENDENTE'"
+                    (click)="abrirItem(bloco.item)"
+                    (dragstart)="iniciarArraste($event, bloco)"
+                    (dragend)="terminarArraste()"
+                  >
+                    <span class="bloco__horario">{{ bloco.horario }}</span>
+                    <span class="bloco__titulo">
+                      @if (variasPessoas()) {
+                        <em>{{ primeiroNome(bloco.nomeDaPessoa) }}:</em>
+                      }
+                      {{ bloco.item.titulo }}
+                    </span>
+                  </button>
+                }
+                @for (extra of coluna.excedentes; track extra.grupo) {
+                  <button
+                    type="button"
+                    class="bloco bloco--mais"
+                    [style.top.%]="extra.topo"
+                    [style.height.%]="extra.altura"
+                    [style.left.%]="(extra.coluna / extra.colunas) * 100"
+                    [style.width.%]="100 / extra.colunas"
+                    [attr.aria-label]="
+                      'Mais ' + extra.quantidade + ' compromissos neste horário. Abrir a lista.'
+                    "
+                    (click)="abrirExcedente(extra)"
+                  >
+                    +{{ extra.quantidade }}
+                  </button>
+                }
+                @if (coluna.agora !== null) {
+                  <span
+                    class="coluna__agora"
+                    aria-hidden="true"
+                    [style.top.%]="coluna.agora"
+                  ></span>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+      <p class="rodape-grade">
+        Horas sombreadas ficam fora do horário de trabalho. Arraste um compromisso pendente para
+        mudar o horário; para fazer isso pelo teclado, abra o compromisso e use “Editar”.
+      </p>
+    }
+  }
+}
+
+<app-detalhe-atividade
+  [atividadeId]="atividadeAberta()"
+  (fechado)="fecharItem()"
+  (mudou)="recarregar()"
+/>
+
+<app-modal [(aberto)]="excedenteAberto" titulo="Compromissos neste horário" largura="md">
+  <ul class="lista__itens">
+    @for (linha of listaDoExcedente(); track linha.item.id) {
+      <li>
+        <button
+          type="button"
+          class="linha pessoa--{{ linha.cor }}"
+          [attr.aria-label]="linha.rotulo"
+          (click)="abrirDaLista(linha.item)"
+        >
+          <span class="linha__horario">{{ linha.horario }}</span>
+          <span class="linha__corpo">
+            <strong class="linha__titulo">{{ linha.item.titulo }}</strong>
+            <span class="linha__detalhe">
+              {{ tipos[linha.item.tipo].rotulo }} · {{ linha.nomeDaPessoa }}
+            </span>
+          </span>
+        </button>
+      </li>
+    }
+  </ul>
+</app-modal>
+
+<app-modal [(aberto)]="criacaoAberta" titulo="Nova reunião" largura="lg">
+  @if (criacaoAberta()) {
+    <app-criacao-rapida
+      [predefinicao]="predefinicao()"
+      [verificarConflitos]="true"
+      (criada)="aoCriar()"
+    />
+  }
+</app-modal>

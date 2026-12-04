@@ -29,6 +29,14 @@ export interface PessoaDaAtividade {
   readonly avatarUrl?: string | null;
 }
 
+/** R6.x (agenda) — reunião pendente do mesmo responsável que se sobrepõe a outra. */
+export interface ConflitoDeReuniao {
+  readonly id: string;
+  readonly titulo: string;
+  readonly inicioEm: string;
+  readonly fimEm: string;
+}
+
 export interface Atividade {
   readonly id: string;
   readonly tipo: TipoAtividade;
@@ -71,6 +79,8 @@ export interface Atividade {
   readonly encaminhadaEm: string | null;
   readonly criadoEm: string;
   readonly atualizadoEm: string;
+  /** Só ao criar ou mudar o horário de uma reunião: as que se sobrepõem (não bloqueia). */
+  readonly conflitos?: readonly ConflitoDeReuniao[];
 }
 
 export interface GrupoDeAtividades {

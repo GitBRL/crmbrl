@@ -121,6 +121,16 @@
       formControlName="identificador"
     />
 
+    @if (editando(); as pessoa) {
+      <fieldset class="formulario__horario">
+        <legend>Horário de trabalho</legend>
+        <p class="formulario__horario-dica">
+          Salvo à parte, com o botão abaixo. A agenda sombreia as horas fora do horário.
+        </p>
+        <app-horario-de-trabalho [usuarioId]="pessoa.id" [inicial]="pessoa" />
+      </fieldset>
+    }
+
     @if (!editando()) {
       <app-grupo-opcoes
         rotulo="Como a pessoa entra"

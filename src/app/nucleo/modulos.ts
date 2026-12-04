@@ -184,6 +184,22 @@ export const MODULOS_BASE: readonly ModuloBase[] = [
     ],
   },
   {
+    id: 'agenda',
+    rotulo: 'Agenda',
+    rota: '/agenda',
+    grupo: 'relacionamento',
+    papeis: TODOS,
+    status: 'pronto',
+    fase: null,
+    descricao: 'A agenda dos times: reuniões e compromissos de cada pessoa, lado a lado.',
+    funcionalidades: [
+      'Visões por dia, por semana e em lista',
+      'Agenda do time lado a lado',
+      'Aviso de conflito de horário',
+      'Horário de trabalho de cada pessoa',
+    ],
+  },
+  {
     id: 'chat',
     rotulo: 'Chat da equipe',
     rota: '/chat',

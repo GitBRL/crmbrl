@@ -2,7 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
+  input,
   output,
   signal,
   viewChild,
@@ -16,6 +18,9 @@ import { CampoData, localParaIso } from '../../ui/campo-data/campo-data';
 import { CampoTexto } from '../../ui/campo-texto/campo-texto';
 import { Dica } from '../../ui/dica/dica';
 import { GrupoOpcoes, type OpcaoGrupo } from '../../ui/grupo-opcoes/grupo-opcoes';
+import { SessaoService } from '../../nucleo/sessao/sessao.service';
+import { AgendaApi, type ConflitoDeReuniao } from '../agenda/agenda.api';
+import { avisoDeConflitos, linhasDeConflito } from '../agenda/conflitos';
 import { comMaiuscula, quandoDaAtividade, TIPOS, TIPOS_DA_AGENDA } from './apresentacao';
 import {
   AtividadesApi,
@@ -27,6 +32,16 @@ import {
 } from './atividades.api';
 import { interpretarTitulo, quandoReconhecido } from './interpretar-titulo';
 import { SeletorVinculo } from './seletor-vinculo';
+
+/** Criação a partir de um horário vazio da agenda: reunião, horário e responsável já preenchidos. */
+export interface PredefinicaoDeCriacao {
+  /** "2026-10-22T10:00" (hora local). */
+  readonly inicio: string;
+  /** "11:00". */
+  readonly fim: string;
+  readonly responsavelId: string;
+  readonly responsavelNome: string;
+}
 
 /** Duração padrão de uma reunião criada aqui, em minutos. */
 export const DURACAO_REUNIAO_MIN = 60;
@@ -92,7 +107,7 @@ export function horaDoFim(inicio: string | null, minutos = DURACAO_REUNIAO_MIN):
           [icone]="iconeAdicionar"
           [carregando]="enviando()"
         >
-          Adicionar
+          {{ conflitos().length > 0 ? 'Adicionar mesmo assim' : 'Adicionar' }}
         </button>
       </div>
 
@@ -121,12 +136,26 @@ export function horaDoFim(inicio: string | null, minutos = DURACAO_REUNIAO_MIN):
               rotulo="Termina às"
               [valor]="fimEfetivo()"
               [erro]="erroFim()"
-              (valorChange)="fim.set($event)"
+              (valorChange)="mudarFim($event)"
             />
           }
         </div>
         <app-seletor-vinculo class="criacao__vinculo" [(vinculo)]="vinculo" />
       </div>
+      @if (responsavelDaAgenda(); as nome) {
+        <p class="criacao__responsavel">Responsável: {{ nome }}</p>
+      }
+      @if (conflitos().length > 0) {
+        <div class="criacao__conflito" role="alert">
+          <strong>Esse horário já está ocupado.</strong>
+          <ul>
+            @for (linha of linhasDeConflito(); track $index) {
+              <li>{{ linha }}</li>
+            }
+          </ul>
+          <span>Clique em “Adicionar mesmo assim” para criar a reunião assim mesmo.</span>
+        </div>
+      }
     </form>
   `,
   styleUrl: './criacao-rapida.scss',
@@ -136,6 +165,13 @@ export function horaDoFim(inicio: string | null, minutos = DURACAO_REUNIAO_MIN):
 export class CriacaoRapida {
   private readonly api = inject(AtividadesApi);
   private readonly avisos = inject(AvisosService);
+  private readonly agenda = inject(AgendaApi);
+  private readonly sessao = inject(SessaoService);
+
+  /** Horário e responsável vindos da agenda (reunião; a frase escrita não os muda). */
+  readonly predefinicao = input<PredefinicaoDeCriacao | null>(null);
+  /** Antes de criar uma reunião, confere se o responsável já tem outra no mesmo horário. */
+  readonly verificarConflitos = input(false);
 
   /** A atividade acabou de ser criada (a tela recarrega a agenda e a destaca). */
   readonly criada = output<Atividade>();
@@ -157,6 +193,13 @@ export class CriacaoRapida {
   protected readonly fim = signal<string | null>(null);
   protected readonly vinculo = signal<Vinculo | null>(null);
   protected readonly enviando = signal(false);
+  /** Reuniões que se sobrepõem, mostradas antes de confirmar (a segunda tentativa cria). */
+  protected readonly conflitos = signal<readonly ConflitoDeReuniao[]>([]);
+  protected readonly linhasDeConflito = computed(() => linhasDeConflito(this.conflitos()));
+  private conflitosConfirmados = false;
+  protected readonly responsavelDaAgenda = computed(
+    () => this.predefinicao()?.responsavelNome ?? null,
+  );
   protected readonly erroTitulo = signal<string | null>(null);
   protected readonly erroQuando = signal<string | null>(null);
   protected readonly erroFim = signal<string | null>(null);
@@ -209,6 +252,20 @@ export class CriacaoRapida {
 
   private readonly campoTitulo = viewChild.required<CampoTexto>('campoTitulo');
 
+  constructor() {
+    effect(() => {
+      const predefinicao = this.predefinicao();
+      if (predefinicao) {
+        this.tipo.set('REUNIAO');
+        this.tipoManual.set(true);
+        this.quando.set(predefinicao.inicio);
+        this.quandoManual.set(true);
+        this.fim.set(predefinicao.fim);
+        this.limparConflitos();
+      }
+    });
+  }
+
   /** Leva o foco ao "O que precisa ser feito?" (ação principal da página). */
   focar(): void {
     this.campoTitulo().focar();
@@ -247,6 +304,7 @@ export class CriacaoRapida {
   protected escolherQuando(valor: string | null): void {
     this.quando.set(valor);
     this.quandoManual.set(true);
+    this.limparConflitos();
     this.erroQuando.set(null);
     this.erroFim.set(null);
   }
@@ -262,6 +320,9 @@ export class CriacaoRapida {
     }
     this.enviando.set(true);
     try {
+      if (!(await this.confirmarConflitos(nova))) {
+        return;
+      }
       const atividade = await this.api.criar(nova);
       const quando = quandoDaAtividade(atividade);
       this.avisos.sucesso(
@@ -270,6 +331,9 @@ export class CriacaoRapida {
           : `Atividade “${atividade.titulo}” criada, sem data.`,
         { chave: 'atividade-criada' },
       );
+      if (atividade.conflitos?.length && !this.conflitosConfirmados) {
+        this.avisos.atencao(avisoDeConflitos(atividade.conflitos), { chave: 'reuniao-conflito' });
+      }
       this.limpar();
       this.criada.emit(atividade);
       this.focar();
@@ -287,6 +351,51 @@ export class CriacaoRapida {
       }
     } finally {
       this.enviando.set(false);
+    }
+  }
+
+  protected mudarFim(hora: string | null): void {
+    this.fim.set(hora);
+    this.limparConflitos();
+  }
+
+  private limparConflitos(): void {
+    this.conflitos.set([]);
+    this.conflitosConfirmados = false;
+  }
+
+  /**
+   * Pré-checagem de reunião: com conflito e sem confirmação, mostra o aviso e para (`false`);
+   * a segunda tentativa cria. Falha na checagem não impede a criação.
+   */
+  private async confirmarConflitos(nova: NovaAtividade): Promise<boolean> {
+    if (
+      !this.verificarConflitos() ||
+      nova.tipo !== 'REUNIAO' ||
+      !nova.inicioEm ||
+      !nova.fimEm ||
+      this.conflitosConfirmados
+    ) {
+      return true;
+    }
+    const responsavelId = this.predefinicao()?.responsavelId ?? this.sessao.usuario()?.id;
+    if (!responsavelId) {
+      return true;
+    }
+    try {
+      const lista = await this.agenda.conflitos({
+        responsavelId,
+        inicioEm: nova.inicioEm,
+        fimEm: nova.fimEm,
+      });
+      if (lista.length === 0) {
+        return true;
+      }
+      this.conflitos.set(lista);
+      this.conflitosConfirmados = true;
+      return false;
+    } catch {
+      return true;
     }
   }
 
@@ -327,6 +436,7 @@ export class CriacaoRapida {
       titulo: titulo.slice(0, 200),
       ...(tipo === 'REUNIAO' ? { inicioEm: iso, fimEm } : { venceEm: iso }),
       ...vinculoParaCriar(this.vinculo()),
+      ...(this.predefinicao() ? { responsavelId: this.predefinicao()!.responsavelId } : {}),
     };
   }
 
@@ -357,6 +467,7 @@ export class CriacaoRapida {
     this.quandoManual.set(false);
     this.fim.set(null);
     this.vinculo.set(null);
+    this.limparConflitos();
     this.erroTitulo.set(null);
     this.erroQuando.set(null);
     this.erroFim.set(null);
