@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import {
   LucideBookOpen,
@@ -11,14 +11,16 @@ import {
   LucideFlaskConical,
 } from '@lucide/angular';
 
+import { ImportarPacoteSdr } from './importar-pacote-sdr';
+
 /**
  * Configurações → SDR com IA (`/configuracoes/sdr…`, só Admin; R31): o que o SDR faz em cada canal
  * e como. Cada parte é uma rota filha: **Canais**, **Persona**, **Base de conhecimento**,
- * **Critérios**, **Temperatura e limites**, **Follow-up** e **Simulador**.
+ * **Critérios**, **Temperatura e limites**, **Follow-up** e **Simulador**. O botão **Importar pacote** (R31.28) fica no topo.
  */
 @Component({
   selector: 'app-sdr-config',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, LucideDynamicIcon],
+  imports: [ImportarPacoteSdr, RouterLink, RouterLinkActive, RouterOutlet, LucideDynamicIcon],
   template: `
     <section class="secao" aria-labelledby="sdr-titulo">
       <header class="secao__cabecalho">
@@ -29,6 +31,7 @@ import {
             passa o lead qualificado para o Comercial.
           </p>
         </div>
+        <app-importar-pacote-sdr (aplicado)="recarregar()" />
       </header>
       <nav class="partes rolagem-horizontal" aria-label="Partes da configuração do SDR com IA">
         @for (parte of partes; track parte.caminho) {
@@ -45,7 +48,9 @@ import {
           </a>
         }
       </nav>
-      <router-outlet />
+      @for (v of [versao()]; track v) {
+        <router-outlet />
+      }
     </section>
   `,
   styles: `
@@ -131,6 +136,13 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SdrConfig {
+  /** Muda depois de importar um pacote: recria a saída da rota e a parte aberta carrega de novo. */
+  protected readonly versao = signal(0);
+
+  protected recarregar(): void {
+    this.versao.update((v) => v + 1);
+  }
+
   protected readonly partes = [
     { caminho: 'canais', rotulo: 'Canais', icone: LucideMessagesSquare },
     { caminho: 'persona', rotulo: 'Persona', icone: LucideUserRound },

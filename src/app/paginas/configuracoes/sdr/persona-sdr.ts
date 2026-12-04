@@ -15,7 +15,7 @@ import type { ConfiguracaoSdr } from './sdr.tipos';
 
 export const LIMITES_PERSONA = {
   nome: { min: 2, max: 40 },
-  tom: { min: 3, max: 400 },
+  tom: { min: 3, max: 600 },
   apresentacao: { min: 5, max: 300 },
   passagem: { min: 5, max: 500 },
 } as const;

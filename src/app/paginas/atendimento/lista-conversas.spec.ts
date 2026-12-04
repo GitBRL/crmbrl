@@ -265,4 +265,24 @@ describe('ListaConversas', () => {
     expect(itensNaTela().map((a) => a.getAttribute('data-conversa'))).toEqual(['ia']);
     expect(texto(raiz.querySelector('.lista__filtros'))).toContain('Atendidas pela IA');
   });
+
+  it('o botão "Novo atendimento" aparece e abre a janela; Marketing não o vê', async () => {
+    const { fixture, raiz } = await criar();
+    const botao = raiz.querySelector('.lista__novo-texto') as HTMLButtonElement;
+    expect(botao.textContent).toContain('Novo atendimento');
+    expect(raiz.querySelector('.lista__novo-icone')?.getAttribute('aria-label')).toBe(
+      'Novo atendimento',
+    );
+    botao.click();
+    fixture.detectChanges();
+    expect(document.body.textContent).toContain('Buscar contato');
+  });
+
+  it('Marketing não vê o botão "Novo atendimento"', async () => {
+    entrarComo('MARKETING');
+    const fixture = TestBed.createComponent(ListaConversas);
+    await fixture.whenStable();
+    http.match(() => true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.lista__novo')).toBeNull();
+  });
 });

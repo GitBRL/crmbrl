@@ -17,6 +17,7 @@ import type {
   ConfiguracaoFollowUp,
   MensagemSimulador,
   ModoSdr,
+  ResumoPacoteSdr,
   TemplateFollowUp,
   TurnoSimulador,
   UsoSdr,
@@ -65,6 +66,20 @@ export class SdrConfigApi {
 
   geral(): Promise<GeralSdr> {
     return firstValueFrom(this.http.get<GeralSdr>(urlApi('sdr', 'configuracao')));
+  }
+
+  /** Confere o pacote sem gravar (R31.28). */
+  previaDoPacote(pacote: unknown): Promise<ResumoPacoteSdr> {
+    return firstValueFrom(
+      this.http.post<ResumoPacoteSdr>(urlApi('sdr', 'pacote', 'previa'), pacote),
+    );
+  }
+
+  /** Aplica o pacote, tudo ou nada (R31.28). */
+  aplicarPacote(pacote: unknown): Promise<ResumoPacoteSdr> {
+    return firstValueFrom(
+      this.http.post<ResumoPacoteSdr>(urlApi('sdr', 'pacote', 'aplicar'), pacote),
+    );
   }
 
   salvarGeral(corpo: AtualizacaoConfiguracaoSdr): Promise<GeralSdr['configuracao']> {

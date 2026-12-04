@@ -11,8 +11,15 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { LucideClock, LucideDynamicIcon, LucideSlidersHorizontal, LucideX } from '@lucide/angular';
+import {
+  LucideClock,
+  LucideDynamicIcon,
+  LucidePlus,
+  LucideSlidersHorizontal,
+  LucideX,
+} from '@lucide/angular';
 
+import { usuarioUsaAtendimento } from '../../nucleo/ligacoes/ligacao.service';
 import { descricaoDoSeloIa, iaAtendendo } from '../../nucleo/sdr/sdr.apresentacao';
 import { SeloIa } from '../../nucleo/sdr/selo-ia';
 import { SessaoService } from '../../nucleo/sessao/sessao.service';
@@ -26,6 +33,7 @@ import { Esqueleto } from '../../ui/esqueleto/esqueleto';
 import { FiltrosPilula, type OpcaoFiltro } from '../../ui/filtros-pilula/filtros-pilula';
 import { Selo } from '../../ui/selo/selo';
 import { Seletor, type OpcaoSeletor } from '../../ui/seletor/seletor';
+import { NovoAtendimento } from './novo-atendimento';
 import type { ConversaResumo, EscopoConversas, TipoCanal } from './atendimento.tipos';
 import { TIPOS_CANAL } from './atendimento.tipos';
 import {
@@ -83,6 +91,7 @@ const OPCOES_SITUACAO: readonly OpcaoFiltro[] = [
     Esqueleto,
     FiltrosPilula,
     LucideDynamicIcon,
+    NovoAtendimento,
     RouterLink,
     Selo,
     SeloIa,
@@ -104,11 +113,19 @@ export class ListaConversas {
     filtros: LucideSlidersHorizontal,
     relogio: LucideClock,
     limpar: LucideX,
+    novo: LucidePlus,
   };
+  protected readonly novoAberto = signal(false);
+  /** Marketing não usa o Atendimento (a API responde 403 ao iniciar). */
+  protected readonly podeIniciar = computed(() => usuarioUsaAtendimento(this.sessao.usuario()));
   protected readonly opcoesSituacao = OPCOES_SITUACAO;
   protected readonly filtros = this.estado.filtros;
   protected readonly filtrosAbertos = signal(false);
   protected readonly ligados = computed(() => filtrosLigados(this.filtros()));
+  protected fecharNovo(): void {
+    this.novoAberto.set(false);
+  }
+
   protected readonly idFiltros = 'atendimento-filtros';
 
   /** O que está no campo de busca (vai para os filtros depois da pausa). */
