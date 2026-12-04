@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { LigacaoService } from '../../../nucleo/ligacoes/ligacao.service';
 import { ligacaoDeTeste } from '../../../nucleo/ligacoes/ligacoes-de-teste';
 import type { LigacaoDoHistorico } from '../../../nucleo/ligacoes/ligacoes.tipos';
 import { entrarComo } from '../../../nucleo/sessao/sessao-de-teste';
@@ -68,6 +69,30 @@ describe('PaginaLigacoes', () => {
     fixture.detectChanges();
     return { fixture, raiz: fixture.nativeElement as HTMLElement, pedido };
   }
+
+  it('o botão Nova ligação fica desabilitado, com dica, quando nenhum meio de ligar existe', async () => {
+    const { raiz } = await criar();
+    const botao = raiz.querySelector('.cabecalho__nova') as HTMLButtonElement;
+    expect(botao.getAttribute('aria-label')).toBe('Nova ligação');
+    expect(botao.disabled).toBe(true);
+    expect(botao.getAttribute('title')).toBe(
+      'Nenhum canal de ligação disponível. Fale com o Admin.',
+    );
+  });
+
+  it('com canal oficial com ligações o botão habilita e abre a janela Nova ligação', async () => {
+    TestBed.inject(LigacaoService)['_canais'].set([
+      { id: 'canal-1', nome: 'WhatsApp Oficial', botaoVisivel: true },
+    ]);
+    const { fixture, raiz } = await criar();
+    const botao = raiz.querySelector('.cabecalho__nova') as HTMLButtonElement;
+    expect(botao.disabled).toBe(false);
+    expect(botao.getAttribute('title')).toBeNull();
+    botao.click();
+    fixture.detectChanges();
+    expect(raiz.querySelector('app-nova-ligacao')).toBeTruthy();
+    expect(document.body.textContent).toContain('Nova ligação');
+  });
 
   it('lista as ligações dos últimos 30 dias, da mais recente à mais antiga, com o resultado em texto', async () => {
     const { raiz, pedido } = await criar([

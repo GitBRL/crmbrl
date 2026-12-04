@@ -9,6 +9,21 @@
     </p>
   </div>
   <div class="cabecalho__dicas">
+    @if (!semAcesso()) {
+      <button
+        appBotao
+        type="button"
+        variante="invertido"
+        class="cabecalho__nova"
+        aria-label="Nova ligação"
+        [icone]="icones.nova"
+        [disabled]="!podeLigar()"
+        [attr.title]="dicaNova()"
+        (click)="novaLigacaoAberta.set(true)"
+      >
+        <span class="cabecalho__nova-texto">Nova ligação</span>
+      </button>
+    }
     <app-dica
       rotulo="Como buscar no que foi dito nas ligações"
       titulo="Buscar nas transcrições"
@@ -307,4 +322,8 @@
       }
     </section>
   </div>
+}
+
+@if (novaLigacaoAberta()) {
+  <app-nova-ligacao (fechado)="novaLigacaoAberta.set(false)" />
 }
