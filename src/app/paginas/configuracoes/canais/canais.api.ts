@@ -16,6 +16,7 @@ import type {
   DadosNumeroWhatsapp,
   EnviosNoDia,
   EstadoDoNumero,
+  LigacoesDoNumero,
   FilaDoCanal,
   NumeroWhatsapp,
   SincronizacaoDeTemplates,
@@ -83,6 +84,28 @@ export class CanaisApi {
   statusDoNumero(id: string): Promise<EstadoDoNumero> {
     return firstValueFrom(
       this.http.get<EstadoDoNumero>(urlApi('whatsapp', 'numeros', id, 'status')),
+    );
+  }
+
+  // Ligações pelo CRM (G14): segundo aparelho conectado do número ---------------------------
+
+  /** Começa o pareamento do aparelho de ligações; o QR vem no estado (e renova sozinho). */
+  parearLigacoes(id: string): Promise<LigacoesDoNumero> {
+    return firstValueFrom(
+      this.http.post<LigacoesDoNumero>(urlApi('whatsapp', 'numeros', id, 'ligacoes', 'parear'), {}),
+    );
+  }
+
+  estadoDasLigacoes(id: string): Promise<LigacoesDoNumero> {
+    return firstValueFrom(
+      this.http.get<LigacoesDoNumero>(urlApi('whatsapp', 'numeros', id, 'ligacoes')),
+    );
+  }
+
+  /** Desconecta o aparelho de ligações e desliga "Fazer e atender ligações pelo CRM". */
+  desligarLigacoes(id: string): Promise<LigacoesDoNumero> {
+    return firstValueFrom(
+      this.http.delete<LigacoesDoNumero>(urlApi('whatsapp', 'numeros', id, 'ligacoes')),
     );
   }
 

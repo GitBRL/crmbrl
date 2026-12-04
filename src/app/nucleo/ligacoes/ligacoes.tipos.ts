@@ -5,6 +5,13 @@
 
 import type { GravacaoDaLigacao, ResumoDaLigacao, TranscricaoDaLigacao } from './gravacao.tipos';
 
+/** De onde vem a ligação: Calling API da Meta (WebRTC), 3C+ ou WhatsApp não oficial (PCM por WebSocket). */
+export type ProvedorDeLigacao = 'WHATSAPP' | 'TRESC_PLUS' | 'WHATSAPP_NAO_OFICIAL';
+
+export function ehNaoOficial(provedor: ProvedorDeLigacao | null | undefined): boolean {
+  return provedor === 'WHATSAPP_NAO_OFICIAL';
+}
+
 export type DirecaoLigacao = 'RECEBIDA' | 'FEITA';
 
 export type EstadoLigacao =
@@ -40,7 +47,7 @@ export interface Ligacao {
   /** `null` nas ligações do 3C+ (não pertencem a um canal do WhatsApp). */
   readonly canal: { readonly id: string; readonly nome: string } | null;
   /** De onde vem a ligação (R34.3). Ausente = `WHATSAPP`. */
-  readonly provedor?: 'WHATSAPP' | 'TRESC_PLUS';
+  readonly provedor?: ProvedorDeLigacao;
   readonly idExterno?: string | null;
   readonly negocioId?: string | null;
   /** Qualificação dada no 3C+. */
@@ -90,6 +97,10 @@ export interface CanalDeLigacao {
   readonly id: string;
   readonly nome: string;
   readonly botaoVisivel: boolean;
+  /** Ausente = canal oficial (Calling API). */
+  readonly provedor?: ProvedorDeLigacao;
+  /** O número não oficial (nulo no oficial). */
+  readonly numeroId?: string | null;
 }
 
 export interface ConfiguracaoWebrtc {
@@ -163,7 +174,8 @@ export interface DadosPedidoPermissao {
 export interface DadosNovaLigacao {
   readonly contatoId: string;
   readonly canalId?: string;
-  readonly sdp: string;
+  /** Ausente no WhatsApp não oficial (o áudio vai por WebSocket, sem SDP). */
+  readonly sdp?: string;
   readonly atividadeId?: string;
 }
 
@@ -236,13 +248,16 @@ export interface EventoLigacaoTocando {
   readonly ligacaoId: string;
   readonly contato: ContatoDaLigacao;
   readonly canal: { readonly id: string; readonly nome: string };
-  readonly ofertaSdp: string;
+  /** `null` no WhatsApp não oficial. */
+  readonly ofertaSdp: string | null;
+  readonly provedor?: ProvedorDeLigacao;
   readonly expiraEm: string;
   readonly conversaId: string | null;
 }
 
 export type MotivoDeixouDeTocar =
   | 'atendida_por_outro'
+  | 'atendida_no_celular'
   | 'tempo_esgotado'
   | 'cliente_desligou'
   | 'falha'

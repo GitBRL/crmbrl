@@ -102,6 +102,26 @@ describe('BotaoLigar', () => {
     fixture.detectChanges();
   });
 
+  it('canal não oficial: liga direto, sem consultar nem pedir a permissão da Meta', async () => {
+    falso.canais.set([
+      {
+        id: 'canal-n',
+        nome: 'WhatsApp não oficial',
+        botaoVisivel: true,
+        provedor: 'WHATSAPP_NAO_OFICIAL',
+      },
+    ]);
+    const { botao, fixture, raiz } = criar({ verPermissao: true });
+    TestBed.tick();
+    await microtarefas();
+    fixture.detectChanges();
+    expect(raiz.querySelector('.ligar__estado')).toBeNull();
+    botao()!.click();
+    await microtarefas();
+    expect(api.permissao).not.toHaveBeenCalled();
+    expect(falso.ligar).toHaveBeenCalledWith(expect.objectContaining({ canalId: 'canal-n' }));
+  });
+
   it('mostra o estado da permissão ao lado (verPermissao) e atualiza quando o cliente responde', async () => {
     const { fixture, raiz } = criar({ verPermissao: true });
     TestBed.tick();
