@@ -62,6 +62,7 @@ import {
   type TipoAtividade,
   type Vinculo,
 } from './atividades.api';
+import { avisoDeConflitos } from '../agenda/conflitos';
 import { horaDoFim } from './criacao-rapida';
 import { SeletorVinculo } from './seletor-vinculo';
 
@@ -373,6 +374,9 @@ export class DetalheAtividade {
       this.atividade.set(salva);
       this.editando.set(false);
       this.avisos.sucesso('Atividade salva.');
+      if (salva.conflitos?.length) {
+        this.avisos.atencao(avisoDeConflitos(salva.conflitos), { chave: 'reuniao-conflito' });
+      }
       this.mudou.emit({ atividade: salva, acao: 'alterada' });
     } catch (falha) {
       this.mostrarErroDoFormulario(erroDaApi(falha));

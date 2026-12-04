@@ -90,6 +90,14 @@ export interface UsuarioDoPerfil {
   readonly ultimoAcessoEm: string | null;
   /** Verificação em duas etapas ativa na conta (R2.11). */
   readonly doisFatoresAtivo?: boolean;
+  /** Horário de trabalho em vigor (o padrão quando a pessoa não definiu). */
+  readonly horarioDeTrabalho?: {
+    readonly fusoHorario: string;
+    readonly dias: Readonly<
+      Record<string, readonly { readonly inicio: string; readonly fim: string }[]>
+    >;
+  } | null;
+  readonly horarioDeTrabalhoDefinido?: boolean;
 }
 
 /** Resposta de `POST /auth/entrar` quando a conta usa verificação em duas etapas (R2.11): ainda não há sessão. */

@@ -232,6 +232,11 @@ export const routes: Routes = [
           import('./paginas/atividades/atividades.routes').then((m) => m.ROTAS_ATIVIDADES),
       },
       {
+        path: 'agenda',
+        title: titulo('agenda'),
+        loadChildren: () => import('./paginas/agenda/agenda.routes').then((m) => m.ROTAS_AGENDA),
+      },
+      {
         path: 'financeiro',
         title: titulo('financeiro'),
         loadChildren: () =>

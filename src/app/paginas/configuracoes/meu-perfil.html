@@ -201,6 +201,15 @@
           </div>
         </div>
       </app-cartao>
+      <app-cartao
+        class="perfil__cartao"
+        regiao
+        [nivel]="3"
+        titulo="Horário de trabalho"
+        dica="A agenda do time sombreia as horas fora do seu horário. Padrão: segunda a sexta, das 8h às 18h."
+      >
+        <app-horario-de-trabalho [usuarioId]="eu.id" [inicial]="eu" />
+      </app-cartao>
       <app-cartao-dois-fatores />
       <app-conectar-3c />
       <app-preferencias-push />

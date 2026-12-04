@@ -6,6 +6,7 @@ import { type Pagina, parametros, POR_PAGINA_MAXIMO, urlApi } from '../../nucleo
 import type { OpcaoDePessoa } from '../../ui/editor-de-acessos/editor-de-acessos';
 import type { Papel } from '../../nucleo/papeis';
 import type { Area } from '../../nucleo/sessao/perfil';
+import type { HorarioDeAtendimento } from './canais/canais.modelos';
 import type {
   ConviteEnviado,
   DadosEdicaoUsuario,
@@ -73,6 +74,24 @@ export class ConfiguracoesApi {
 
   atualizarUsuario(id: string, dados: DadosEdicaoUsuario): Promise<Usuario> {
     return firstValueFrom(this.http.patch<Usuario>(urlApi('usuarios', id), dados));
+  }
+
+  /** Horário de trabalho: o próprio usuário ou o Admin; `null` volta ao padrão. */
+  definirHorarioDeTrabalho(
+    id: string,
+    horarioDeTrabalho: HorarioDeAtendimento | null,
+  ): Promise<{
+    readonly id: string;
+    readonly horarioDeTrabalho: HorarioDeAtendimento;
+    readonly horarioDeTrabalhoDefinido: boolean;
+  }> {
+    return firstValueFrom(
+      this.http.patch<{
+        readonly id: string;
+        readonly horarioDeTrabalho: HorarioDeAtendimento;
+        readonly horarioDeTrabalhoDefinido: boolean;
+      }>(urlApi('usuarios', id, 'horario-de-trabalho'), { horarioDeTrabalho }),
+    );
   }
 
   /**
