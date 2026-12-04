@@ -25,7 +25,7 @@ import { AvisosService } from '../../nucleo/avisos.service';
 import { LigacaoService } from '../../nucleo/ligacoes/ligacao.service';
 import { LigacoesApi } from '../../nucleo/ligacoes/ligacoes.api';
 import { type TomPermissao, visaoDaPermissao } from '../../nucleo/ligacoes/ligacoes.textos';
-import type { PermissaoDeLigacao } from '../../nucleo/ligacoes/ligacoes.tipos';
+import { ehNaoOficial, type PermissaoDeLigacao } from '../../nucleo/ligacoes/ligacoes.tipos';
 import { acompanharSala, aoReceber } from '../../nucleo/tempo-real/auxiliares';
 import { AreaTexto } from '../../ui/area-texto/area-texto';
 import { Botao, type VarianteBotao } from '../../ui/botao/botao';
@@ -94,7 +94,7 @@ const ICONE_DO_TOM = {
             {{ rotulo() }}
           </button>
         }
-        @if (verPermissao()) {
+        @if (verPermissao() && !canalNaoOficial()) {
           <p class="ligar__estado" [id]="idEstado" [attr.data-tom]="tom()" aria-live="polite">
             @if (permissaoErro(); as falha) {
               <svg [lucideIcon]="icones.aviso" [size]="14" aria-hidden="true" />
@@ -268,6 +268,12 @@ export class BotaoLigar {
     return canais.length === 1 ? canais[0].id : (this.canalEscolhido() ?? null);
   });
 
+  /** O canal escolhido é o WhatsApp não oficial: não existe permissão da Meta para pedir. */
+  protected readonly canalNaoOficial = computed(() => {
+    const id = this.canalEfetivo();
+    return ehNaoOficial(this.canaisDisponiveis().find((canal) => canal.id === id)?.provedor);
+  });
+
   protected readonly visivel = computed(() => {
     if (!this.ligacoes.usaAtendimento()) {
       return false;
@@ -344,7 +350,8 @@ export class BotaoLigar {
   /** Lê a permissão (`atualizar`: confere na Meta, que não avisa quando ela vence). */
   protected async carregar(atualizar: boolean): Promise<void> {
     const canal = this.canalEfetivo();
-    if (!canal) {
+    if (!canal || this.canalNaoOficial()) {
+      this.permissao.set(null);
       return;
     }
     if (atualizar) {
@@ -384,6 +391,10 @@ export class BotaoLigar {
 
   private async conferirELigar(): Promise<void> {
     const canal = this.canalEfetivo()!;
+    if (this.canalNaoOficial()) {
+      await this.iniciarLigacao(canal);
+      return;
+    }
     this.conferindo.set(true);
     let permissao: PermissaoDeLigacao;
     try {
@@ -400,9 +411,12 @@ export class BotaoLigar {
       this.modal.set('permissao');
       return;
     }
-    const contato = this.contato();
+    await this.iniciarLigacao(canal);
+  }
+
+  private async iniciarLigacao(canal: string): Promise<void> {
     const resultado = await this.ligacoes.ligar({
-      contato,
+      contato: this.contato(),
       canalId: canal,
       atividadeId: this.atividadeId(),
       conversaId: this.conversaId(),

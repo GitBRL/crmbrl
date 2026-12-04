@@ -74,8 +74,11 @@ export class LigacoesApi {
     return firstValueFrom(this.http.post<Ligacao>(urlApi('ligacoes'), dados));
   }
 
-  atender(id: string, sdp: string): Promise<Ligacao> {
-    return firstValueFrom(this.http.post<Ligacao>(urlApi('ligacoes', id, 'atender'), { sdp }));
+  /** `sdp` só no WebRTC; no WhatsApp não oficial o corpo vai vazio. */
+  atender(id: string, sdp?: string): Promise<Ligacao> {
+    return firstValueFrom(
+      this.http.post<Ligacao>(urlApi('ligacoes', id, 'atender'), sdp ? { sdp } : {}),
+    );
   }
 
   /** Recusa a ligação que toca para o usuário (idempotente; 403 se não tocou, 409 se já terminou). */

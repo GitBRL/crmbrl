@@ -2,6 +2,7 @@ import type { Provider } from '@angular/core';
 
 import { AMBIENTE_DE_LIGACAO, type AmbienteDeLigacao } from './ligacao.service';
 import type { Ligacao } from './ligacoes.tipos';
+import type { FabricaPcm } from './sessao-audio-pcm';
 import type { FabricaWebrtc } from './sessao-webrtc';
 import type { ToqueSonoro } from './toque';
 
@@ -112,7 +113,127 @@ export class ConexaoFalsa {
   }
 }
 
+/** WebSocket de áudio falso: guarda o que a página enviou e deixa o teste "receber" quadros. */
+export class SocketFalso {
+  readyState = 0;
+  enviados: unknown[] = [];
+  fechado = false;
+  onopen: (() => void) | null = null;
+  onmessage: ((evento: { data: unknown }) => void) | null = null;
+  onclose: ((evento: { code: number }) => void) | null = null;
+  onerror: (() => void) | null = null;
+
+  constructor(readonly url: string) {}
+
+  send(dado: unknown): void {
+    this.enviados.push(dado);
+  }
+  close(): void {
+    this.fechado = true;
+    this.readyState = 3;
+  }
+  abrir(): void {
+    this.readyState = 1;
+    this.onopen?.();
+  }
+  receber(dado: unknown): void {
+    this.onmessage?.({ data: dado });
+  }
+  cair(code = 1006): void {
+    this.readyState = 3;
+    this.onclose?.({ code });
+  }
+}
+
+/** `AudioContext` falso: registra os quadros agendados e o worklet de captura. */
+export class ContextoFalso {
+  sampleRate = 48_000;
+  currentTime = 10;
+  fechado = false;
+  agendados: { inicio: number; amostras: number }[] = [];
+  captura: { port: { onmessage: ((e: { data: Float32Array }) => void) | null } } | null = null;
+  readonly destination = {};
+  readonly streamDestino = streamFalsa() as unknown as MediaStream;
+
+  resume(): Promise<void> {
+    return Promise.resolve();
+  }
+  close(): Promise<void> {
+    this.fechado = true;
+    return Promise.resolve();
+  }
+  createMediaStreamDestination() {
+    return { stream: this.streamDestino };
+  }
+  createMediaStreamSource() {
+    return { connect: vi.fn(), disconnect: vi.fn() };
+  }
+  readonly ganhos: { gain: { value: number }; connect: ReturnType<typeof vi.fn> }[] = [];
+  createGain() {
+    const ganho = { gain: { value: 1 }, connect: vi.fn() };
+    this.ganhos.push(ganho);
+    return ganho;
+  }
+  createBuffer(_canais: number, tamanho: number, taxa: number) {
+    const dados = new Float32Array(tamanho);
+    return { duration: tamanho / taxa, length: tamanho, getChannelData: () => dados };
+  }
+  createBufferSource() {
+    const fonte = {
+      buffer: null as { length: number } | null,
+      connect: vi.fn(),
+      start: (inicio: number) =>
+        this.agendados.push({ inicio, amostras: fonte.buffer?.length ?? 0 }),
+    };
+    return fonte;
+  }
+}
+
+export interface PcmFalso {
+  readonly fabrica: FabricaPcm;
+  readonly sockets: SocketFalso[];
+  readonly contextos: ContextoFalso[];
+  /** Falha o carregamento do worklet. */
+  falharWorklet: boolean;
+}
+
+export function fabricaPcmFalsa(
+  midia: () => MediaDevices | null,
+  aoCriarContexto?: (contexto: ContextoFalso) => void,
+): PcmFalso {
+  const pcm: PcmFalso = {
+    sockets: [],
+    contextos: [],
+    falharWorklet: false,
+    fabrica: {
+      criarContexto: () => {
+        const contexto = new ContextoFalso();
+        pcm.contextos.push(contexto);
+        aoCriarContexto?.(contexto);
+        return contexto as unknown as AudioContext;
+      },
+      criarSocket: (url) => {
+        const socket = new SocketFalso(url);
+        pcm.sockets.push(socket);
+        return socket as unknown as WebSocket;
+      },
+      criarCaptura: (contexto) => {
+        if (pcm.falharWorklet) {
+          return Promise.reject(new Error('worklet'));
+        }
+        const captura = { port: { onmessage: null }, connect: vi.fn(), disconnect: vi.fn() };
+        (contexto as unknown as ContextoFalso).captura = captura;
+        return Promise.resolve(captura as unknown as AudioWorkletNode);
+      },
+      midia,
+      esperar: () => Promise.resolve(),
+    },
+  };
+  return pcm;
+}
+
 export interface NavegadorFalso {
+  readonly pcm: PcmFalso;
   readonly providers: Provider[];
   readonly conexoes: ConexaoFalsa[];
   readonly microfones: StreamFalsa[];
@@ -156,8 +277,10 @@ export function provideNavegadorFalso(): NavegadorFalso {
         },
       }) as unknown as MediaDevices,
   };
+  const pcm = fabricaPcmFalsa(webrtc.midia);
   const ambiente: AmbienteDeLigacao = {
     webrtc,
+    pcm: pcm.fabrica,
     criarToque: () =>
       ({
         preparar: () => undefined,
@@ -171,6 +294,7 @@ export function provideNavegadorFalso(): NavegadorFalso {
     dispositivos: () => null,
   };
   return {
+    pcm,
     providers: [{ provide: AMBIENTE_DE_LIGACAO, useValue: ambiente }],
     conexoes,
     microfones,

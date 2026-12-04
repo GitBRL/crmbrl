@@ -532,4 +532,144 @@ describe('LigacaoService (softphone)', () => {
       expect(TestBed.inject(AvisosService).lista().at(-1)?.mensagem).toContain('já terminou');
     });
   });
+  describe('WhatsApp não oficial (áudio PCM por WebSocket)', () => {
+    const NAO_OFICIAL = {
+      ...TOCANDO,
+      ofertaSdp: null,
+      provedor: 'WHATSAPP_NAO_OFICIAL' as const,
+      canal: { id: 'canal-n', nome: 'WhatsApp não oficial' },
+    };
+
+    it('atender: não usa STUN nem SDP, manda corpo vazio e abre o WebSocket de áudio depois do 200', async () => {
+      const servico = iniciar();
+      const s = await socket();
+      s.receber('ligacao.tocando', NAO_OFICIAL);
+      const promessa = servico.atender('lig-1');
+      await microtarefas();
+      http.expectNone('/api/v1/ligacoes/configuracao-webrtc');
+      const pedido = http.expectOne('/api/v1/ligacoes/lig-1/atender');
+      expect(pedido.request.body).toEqual({});
+      expect(navegador.pcm.sockets).toHaveLength(0);
+      pedido.flush(
+        ligacaoDeTeste({
+          estado: 'EM_ANDAMENTO',
+          provedor: 'WHATSAPP_NAO_OFICIAL',
+          atendidaEm: new Date().toISOString(),
+        }),
+      );
+      await promessa;
+      await microtarefas();
+      expect(servico.emCurso()?.fase).toBe('em-andamento');
+      expect(navegador.conexoes).toHaveLength(0);
+      expect(navegador.pcm.sockets).toHaveLength(1);
+      expect(navegador.pcm.sockets[0].url).toMatch(
+        /^wss?:\/\/.+\/api\/v1\/ligacoes\/lig-1\/audio-ao-vivo$/,
+      );
+    });
+
+    it('ligar: sem SDP; o áudio só abre quando o cliente atende (EM_ANDAMENTO)', async () => {
+      const servico = iniciar();
+      const s = await socket();
+      const preparo = servico.carregarCanais(true);
+      http.expectOne('/api/v1/ligacoes/canais').flush([
+        {
+          id: 'canal-n',
+          nome: 'WhatsApp não oficial',
+          botaoVisivel: true,
+          provedor: 'WHATSAPP_NAO_OFICIAL',
+        },
+      ]);
+      await preparo;
+      const promessa = servico.ligar({
+        contato: { id: 'ct-9', nome: 'Diego', telefone: '5511999990004' },
+        canalId: 'canal-n',
+      });
+      await microtarefas();
+      http.expectNone('/api/v1/ligacoes/configuracao-webrtc');
+      const pedido = http.expectOne('/api/v1/ligacoes');
+      expect(pedido.request.body).toEqual({ contatoId: 'ct-9', canalId: 'canal-n' });
+      pedido.flush(
+        ligacaoDeTeste({
+          id: 'lig-9',
+          direcao: 'FEITA',
+          estado: 'CHAMANDO',
+          provedor: 'WHATSAPP_NAO_OFICIAL',
+        }),
+      );
+      expect((await promessa).ok).toBe(true);
+      s.receber('ligacao.estado', { ligacaoId: 'lig-9', estado: 'TOCANDO' });
+      expect(navegador.pcm.sockets).toHaveLength(0);
+      s.receber('ligacao.estado', {
+        ligacaoId: 'lig-9',
+        estado: 'EM_ANDAMENTO',
+        atendidaEm: new Date().toISOString(),
+      });
+      await microtarefas();
+      expect(servico.emCurso()?.fase).toBe('em-andamento');
+      expect(navegador.pcm.sockets).toHaveLength(1);
+      expect(navegador.pcm.sockets[0].url).toContain('/ligacoes/lig-9/audio-ao-vivo');
+    });
+
+    it('o canal oficial segue pelo WebRTC (sem WebSocket de áudio)', async () => {
+      const servico = iniciar();
+      const s = await socket();
+      s.receber('ligacao.tocando', TOCANDO);
+      await atender(servico);
+      expect(navegador.conexoes).toHaveLength(1);
+      expect(navegador.pcm.sockets).toHaveLength(0);
+    });
+
+    it('atendida no celular do número: o toque some e a pessoa é avisada', async () => {
+      const servico = iniciar();
+      const s = await socket();
+      s.receber('ligacao.tocando', NAO_OFICIAL);
+      s.receber('ligacao.deixou_de_tocar', { ligacaoId: 'lig-1', motivo: 'atendida_no_celular' });
+      expect(servico.toques()).toEqual([]);
+      expect(TestBed.inject(AvisosService).lista().at(-1)?.mensagem).toContain('celular');
+    });
+
+    it('whatsapp_recusou ao atender: mostra o fim como falha', async () => {
+      const servico = iniciar();
+      const s = await socket();
+      s.receber('ligacao.tocando', NAO_OFICIAL);
+      const promessa = servico.atender('lig-1');
+      await microtarefas();
+      http.expectOne('/api/v1/ligacoes/lig-1/atender').flush(
+        {
+          statusCode: 409,
+          erro: 'conflito',
+          requisicaoId: 'r',
+          mensagem: 'x',
+          detalhes: { motivo: 'whatsapp_recusou' },
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+      await promessa;
+      await microtarefas();
+      expect(servico.fim()?.estado).toBe('FALHOU');
+      expect(servico.fim()?.texto).toContain('WhatsApp');
+    });
+
+    it('sincronizar: a ligação não oficial que toca (sem oferta SDP) vira toque', async () => {
+      const servico = iniciar();
+      await socket();
+      const promessa = servico.sincronizar();
+      http.expectOne('/api/v1/ligacoes/ativas').flush({
+        emAndamento: null,
+        tocando: [
+          ligacaoDeTeste({
+            id: 'lig-5',
+            provedor: 'WHATSAPP_NAO_OFICIAL',
+            canal: { id: 'canal-n', nome: 'WhatsApp não oficial' },
+            expiraEm: new Date(Date.now() + 30_000).toISOString(),
+          }),
+        ],
+      });
+      await promessa;
+      expect(servico.toques()[0]).toMatchObject({
+        ligacaoId: 'lig-5',
+        provedor: 'WHATSAPP_NAO_OFICIAL',
+      });
+    });
+  });
 });

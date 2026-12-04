@@ -328,6 +328,92 @@ describe('DetalheWhatsapp (conexão com QR ao vivo, R13)', () => {
     expect(limites.querySelector('textarea')).toBeNull();
   });
 
+  it('Ligações pelo CRM: ativar mostra o QR, esconde a recusa automática e explica; desconectar volta a recusa', async () => {
+    await abrir();
+    const limites = raiz().querySelector('form[aria-label="Limites e proteções do número"]')!;
+    expect(limites.textContent).toContain('Fazer e atender ligações pelo CRM');
+    expect(limites.textContent).toContain('Recusar ligações automaticamente');
+    const ativar = Array.from(limites.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Fazer e atender ligações pelo CRM'),
+    )!;
+    vi.useFakeTimers();
+    ativar.click();
+    const parear = http.expectOne(`${BASE}/ligacoes/parear`);
+    parear.flush({
+      ativas: true,
+      estado: 'PAREANDO',
+      qr: QR,
+      qrExpiraEm: null,
+      telefone: null,
+      conectadoEm: null,
+      motivo: null,
+    });
+    await microtarefas();
+    fixture.detectChanges();
+    expect(limites.querySelector('img[alt^="QR para conectar as ligações"]')).not.toBeNull();
+    expect(limites.textContent).not.toContain('Recusar ligações automaticamente');
+    expect(limites.textContent).toContain('a recusa automática não vale');
+    expect(limites.textContent).toContain('45 segundos');
+
+    // Conectado (vindo do polling): estado e botão desconectar.
+    vi.advanceTimersByTime(3_000);
+    http.expectOne(`${BASE}/ligacoes`).flush({
+      ativas: true,
+      estado: 'CONECTADO',
+      telefone: '5511988887777',
+      conectadoEm: '2026-12-04T12:00:00.000Z',
+      motivo: null,
+    });
+    vi.useRealTimers();
+    await microtarefas();
+    fixture.detectChanges();
+    expect(limites.textContent).toContain('Ligações pelo CRM conectadas');
+    Array.from(limites.querySelectorAll('button'))
+      .find((b) => b.textContent?.trim() === 'Desconectar')!
+      .click();
+    await microtarefas(2);
+    expect(pedidos.at(-1)?.titulo).toContain('Desconectar as ligações pelo CRM');
+    http.expectOne({ method: 'DELETE', url: `${BASE}/ligacoes` }).flush({
+      ativas: false,
+      estado: 'DESCONECTADO',
+      telefone: null,
+      conectadoEm: null,
+      motivo: null,
+    });
+    await microtarefas();
+    fixture.detectChanges();
+    expect(limites.textContent).toContain('Recusar ligações automaticamente');
+  });
+
+  it('Ligações pelo CRM já ligadas (vindo do número): a recusa automática não aparece e o estado é mostrado', async () => {
+    await abrir(
+      numero({
+        ligacoes: { ativas: true, estado: 'CONECTADO', telefone: '5511988887777', motivo: null },
+      }),
+    );
+    const limites = raiz().querySelector('form[aria-label="Limites e proteções do número"]')!;
+    expect(limites.textContent).toContain('Ligações pelo CRM conectadas');
+    expect(limites.textContent).not.toContain('Recusar ligações automaticamente');
+  });
+
+  it('Ligações pelo CRM: com o número desconectado o botão fica desabilitado e explica', async () => {
+    await abrir(numero({ status: 'DESCONECTADO' }), {
+      numeroId: 'n-1',
+      canalId: 'c-wa-1',
+      status: 'DESCONECTADO',
+      telefone: null,
+      motivo: null,
+      qr: null,
+      qrExpiraEm: null,
+    });
+    const limites = raiz().querySelector('form[aria-label="Limites e proteções do número"]')!;
+    const ativar = Array.from(limites.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Fazer e atender ligações pelo CRM'),
+    )!;
+    expect(ativar.disabled).toBe(true);
+    expect(limites.textContent).toContain('Conecte o número com o QR antes');
+  });
+
   it('desconectar e excluir pedem confirmação dizendo o que acontece', async () => {
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await abrir();

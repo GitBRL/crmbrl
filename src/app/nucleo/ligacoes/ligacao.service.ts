@@ -31,7 +31,9 @@ import {
   type EventoLigacaoRespostaSdp,
   type EventoLigacaoTocando,
   estaAtiva,
+  ehNaoOficial,
   type Ligacao,
+  type ProvedorDeLigacao,
 } from './ligacoes.tipos';
 import {
   ErroDeMidia,
@@ -41,11 +43,15 @@ import {
   type QualidadeDaLigacao,
   SessaoWebrtc,
 } from './sessao-webrtc';
+import { type FabricaPcm, SessaoAudioPcm, urlDoAudioAoVivo } from './sessao-audio-pcm';
+import type { SessaoDeMidia } from './sessao-midia';
 import { ToqueSonoro } from './toque';
 
 /** O que o navegador dá ao serviço (trocado nos testes). */
 export interface AmbienteDeLigacao {
   readonly webrtc: FabricaWebrtc;
+  /** Áudio PCM do WhatsApp não oficial (nulo: o navegador de verdade). */
+  readonly pcm?: FabricaPcm;
   criarToque(): ToqueSonoro;
   criarAudio(): HTMLAudioElement;
   /** Gravação e Web Audio (nulo: o navegador de verdade). */
@@ -110,7 +116,9 @@ export interface Toque {
   readonly ligacaoId: string;
   readonly contato: ContatoDaLigacao;
   readonly canal: { readonly id: string; readonly nome: string };
-  readonly ofertaSdp: string;
+  /** `null` no WhatsApp não oficial. */
+  readonly ofertaSdp: string | null;
+  readonly provedor?: ProvedorDeLigacao;
   readonly expiraEm: string;
   readonly conversaId: string | null;
 }
@@ -299,7 +307,9 @@ export class LigacaoService {
   private readonly saidaDeAudio: HTMLAudioElement = this.ambiente.criarAudio();
   private readonly expiracoes = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly dispensadas = new Set<string>();
-  private midia: SessaoWebrtc | null = null;
+  private midia: SessaoDeMidia | null = null;
+  /** A ligação em curso usa o áudio PCM por WebSocket (WhatsApp não oficial). */
+  private midiaPcm = false;
   private gravador: Gravador | null = null;
   private avisoDeGravacao: AvisoEmExecucao | null = null;
   private paraGravar: { id: string; canalId: string } | null = null;
@@ -408,7 +418,7 @@ export class LigacaoService {
       if (
         this.ocupado() ||
         this.dispensadas.has(ligacao.id) ||
-        !ligacao.ofertaSdp ||
+        (!ligacao.ofertaSdp && !ehNaoOficial(ligacao.provedor)) ||
         !ligacao.canal
       ) {
         continue;
@@ -418,6 +428,7 @@ export class LigacaoService {
         contato: ligacao.contato,
         canal: ligacao.canal,
         ofertaSdp: ligacao.ofertaSdp,
+        provedor: ligacao.provedor,
         expiraEm: ligacao.expiraEm ?? new Date(Date.now() + 10_000).toISOString(),
         conversaId: ligacao.conversaId,
       });
@@ -460,13 +471,19 @@ export class LigacaoService {
     }
     try {
       const ligacao = await this.api.detalhar(id);
-      if (ligacao.estado === 'TOCANDO' && ligacao.ofertaSdp && ligacao.canal && !this.ocupado()) {
+      if (
+        ligacao.estado === 'TOCANDO' &&
+        (ligacao.ofertaSdp || ehNaoOficial(ligacao.provedor)) &&
+        ligacao.canal &&
+        !this.ocupado()
+      ) {
         this.dispensadas.delete(id);
         this.adicionarToque({
           ligacaoId: ligacao.id,
           contato: ligacao.contato,
           canal: ligacao.canal,
           ofertaSdp: ligacao.ofertaSdp,
+          provedor: ligacao.provedor,
           expiraEm: ligacao.expiraEm ?? new Date(Date.now() + 10_000).toISOString(),
           conversaId: ligacao.conversaId,
         });
@@ -510,7 +527,8 @@ export class LigacaoService {
       semAudioNestaAba: false,
     });
     try {
-      const sessao = await this.novaMidia(geracao);
+      const pcm = ehNaoOficial(toque.provedor);
+      const sessao = await this.novaMidia(geracao, pcm);
       if (!sessao) {
         return;
       }
@@ -520,11 +538,11 @@ export class LigacaoService {
       }
       this._streamLocal.set(microfone);
       sessao.definirMicrofoneAtivo(false);
-      const sdp = await sessao.responder(toque.ofertaSdp);
+      const sdp = pcm ? '' : await sessao.responder(toque.ofertaSdp ?? '');
       if (geracao !== this.geracao) {
         return;
       }
-      const ligacao = await this.api.atender(ligacaoId, sdp);
+      const ligacao = await this.api.atender(ligacaoId, sdp || undefined);
       if (geracao !== this.geracao) {
         // Encerrou durante o "Conectando…" e a API aceitou o atendimento mesmo assim: desliga.
         void this.api.encerrar(ligacaoId).catch(() => undefined);
@@ -593,7 +611,9 @@ export class LigacaoService {
       semAudioNestaAba: false,
     });
     try {
-      const sessao = await this.novaMidia(geracao);
+      const canalDaLigacao = this._canais()?.find((canal) => canal.id === dados.canalId);
+      const pcm = ehNaoOficial(canalDaLigacao?.provedor);
+      const sessao = await this.novaMidia(geracao, pcm);
       if (!sessao) {
         return { ok: false, mensagem: 'Ligação cancelada.', motivo: 'cancelada' };
       }
@@ -603,7 +623,7 @@ export class LigacaoService {
       }
       this._streamLocal.set(microfone);
       sessao.definirMicrofoneAtivo(true);
-      const sdp = await sessao.oferecer();
+      const sdp = pcm ? '' : await sessao.oferecer();
       if (geracao !== this.geracao) {
         return { ok: false, mensagem: 'Ligação cancelada.', motivo: 'cancelada' };
       }
@@ -611,7 +631,7 @@ export class LigacaoService {
         contatoId: dados.contato.id,
         ...(dados.canalId ? { canalId: dados.canalId } : {}),
         ...(dados.atividadeId ? { atividadeId: dados.atividadeId } : {}),
-        sdp,
+        ...(sdp ? { sdp } : {}),
       });
       if (geracao !== this.geracao) {
         // Cancelada durante o envio: pede o encerramento da que acabou de nascer.
@@ -795,7 +815,8 @@ export class LigacaoService {
       ligacaoId: dados.ligacaoId,
       contato: dados.contato,
       canal: dados.canal,
-      ofertaSdp: dados.ofertaSdp,
+      ofertaSdp: dados.ofertaSdp ?? null,
+      provedor: dados.provedor,
       expiraEm: dados.expiraEm,
       conversaId: dados.conversaId ?? null,
     });
@@ -822,12 +843,19 @@ export class LigacaoService {
         duracaoSegundos: null,
         texto: porOutro
           ? `A ligação foi atendida por ${dados.atendidaPor?.nome ?? 'outra pessoa'}.`
-          : dados.motivo === 'cliente_desligou'
-            ? 'O cliente desligou antes de você atender.'
-            : 'A ligação não está mais disponível.',
+          : dados.motivo === 'atendida_no_celular'
+            ? 'A ligação foi atendida no celular do número.'
+            : dados.motivo === 'cliente_desligou'
+              ? 'O cliente desligou antes de você atender.'
+              : 'A ligação não está mais disponível.',
         tom: 'info',
       });
       return;
+    }
+    if (tocava && dados.motivo === 'atendida_no_celular') {
+      this.avisos.info('Ligação atendida no celular do número.', {
+        chave: 'ligacao-atendida-no-celular',
+      });
     }
     if (tocava && dados.motivo === 'atendida_por_outro') {
       this.avisos.info(`Ligação atendida por ${dados.atendidaPor?.nome ?? 'outra pessoa'}.`, {
@@ -957,10 +985,12 @@ export class LigacaoService {
       texto = 'A ligação já terminou antes de você atender.';
     } else if (motivo === 'meta_recusou') {
       texto = 'A Meta não aceitou o atendimento desta ligação. Ela foi encerrada.';
+    } else if (motivo === 'whatsapp_recusou') {
+      texto = 'O WhatsApp não aceitou o atendimento desta ligação. Ela foi encerrada.';
     }
     this.mostrarFim({
       ligacaoId: toque.ligacaoId,
-      estado: motivo === 'meta_recusou' ? 'FALHOU' : 'PERDIDA',
+      estado: motivo === 'meta_recusou' || motivo === 'whatsapp_recusou' ? 'FALHOU' : 'PERDIDA',
       direcao: 'RECEBIDA',
       contato: toque.contato,
       duracaoSegundos: null,
@@ -1095,13 +1125,16 @@ export class LigacaoService {
   // ----- Mídia --------------------------------------------------------------------------------
 
   /** Cria a sessão de mídia desta ligação (depois de saber os servidores STUN). */
-  private async novaMidia(geracao: number): Promise<SessaoWebrtc | null> {
+  private async novaMidia(geracao: number, pcm = false): Promise<SessaoDeMidia | null> {
     this.fecharMidia();
-    const stunUrls = await this.carregarStun();
+    this.midiaPcm = pcm;
+    const stunUrls = pcm ? [] : await this.carregarStun();
     if (geracao !== this.geracao) {
       return null;
     }
-    const sessao = new SessaoWebrtc({ fabrica: this.ambiente.webrtc, stunUrls });
+    const sessao: SessaoDeMidia = pcm
+      ? new SessaoAudioPcm({ fabrica: this.ambiente.pcm })
+      : new SessaoWebrtc({ fabrica: this.ambiente.webrtc, stunUrls });
     sessao.aoMudarEstado((estado) => this.aoMudarConexao(estado));
     sessao.aoReceberAudio((stream) => this._streamRemoto.set(stream));
     this.midia = sessao;
@@ -1149,6 +1182,16 @@ export class LigacaoService {
   }
 
   private ligarAudioDoCliente(): void {
+    const idDaLigacao = this._emCurso()?.id;
+    if (this.midiaPcm && idDaLigacao) {
+      this.midia?.iniciarAudio?.(urlDoAudioAoVivo(idDaLigacao, this.documento.location));
+    }
+    if (this.midiaPcm) {
+      // PCM: a sessão toca a voz do cliente no próprio contexto de áudio (sem o <audio>).
+      void this.aplicarAltoFalante();
+      this.midia?.definirMicrofoneAtivo(!this._mudo());
+      return;
+    }
     const stream = this.midia?.streamRemoto;
     if (!stream) {
       return;
@@ -1167,6 +1210,15 @@ export class LigacaoService {
 
   private async aplicarAltoFalante(): Promise<void> {
     const id = this._altoFalanteId();
+    if (this.midiaPcm && this.midia?.definirAltoFalante) {
+      if (!(await this.midia.definirAltoFalante(id ?? null))) {
+        this.avisos.atencao(
+          'Não foi possível usar este alto-falante. O som sai pelo padrão do sistema.',
+          { chave: 'ligacao-altofalante' },
+        );
+      }
+      return;
+    }
     const saida = this.saidaDeAudio as HTMLAudioElement & {
       setSinkId?: (id: string) => Promise<void>;
     };
@@ -1259,10 +1311,14 @@ export class LigacaoService {
       const sessao = this.midia;
       const local = sessao?.streamLocal;
       const conexao = sessao?.conexao;
-      if (!audio || geracao !== this.geracao || !local || !conexao) {
+      if (!audio || geracao !== this.geracao || !local) {
         return;
       }
-      this.avisoDeGravacao = tocarAvisoParaOCliente(ambiente, local, conexao, audio);
+      if (sessao?.tocarAviso) {
+        this.avisoDeGravacao = sessao.tocarAviso(audio);
+      } else if (conexao) {
+        this.avisoDeGravacao = tocarAvisoParaOCliente(ambiente, local, conexao, audio);
+      }
     } catch {
       // sem aviso sonoro: o atendente avisa de viva voz (o lembrete está na barra)
     }

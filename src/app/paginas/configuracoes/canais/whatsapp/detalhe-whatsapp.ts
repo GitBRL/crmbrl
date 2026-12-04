@@ -74,6 +74,7 @@ import { CabecalhoCanal } from '../comum/cabecalho-canal';
 import { AJUDA_FILA_PADRAO, FilasDisponiveis } from '../comum/filas';
 import { ConexaoWhatsapp } from './conexao-whatsapp';
 import { GraficoEnvios } from './grafico-envios';
+import { LigacoesDoNumeroCartao } from './ligacoes-do-numero';
 
 /** Sem o tempo real, o QR e o status são buscados de novo a cada 5 s enquanto se conecta. */
 export const INTERVALO_STATUS_SEM_TEMPO_REAL_MS = 5_000;
@@ -139,6 +140,7 @@ function inteiro(minimo: number, maximo: number, valor: number) {
     EstadoVazio,
     GraficoEnvios,
     Indicador,
+    LigacoesDoNumeroCartao,
     MenuAcoes,
     Modal,
     Seletor,
@@ -178,6 +180,8 @@ export class DetalheWhatsapp {
   protected readonly emAndamento = signal<Acao | null>(null);
   protected readonly pausando = signal(false);
   protected readonly motivoPausa = signal('');
+  /** "Fazer e atender ligações pelo CRM" está ligado (a recusa automática deixa de valer). */
+  protected readonly ligacoesPeloCrm = signal(false);
 
   private readonly campoNome = viewChild<CampoTexto>('campoNome');
 
@@ -573,6 +577,7 @@ export class DetalheWhatsapp {
   // Formulários -------------------------------------------------------------------------------
 
   private preencherFormularios(numero: NumeroWhatsapp): void {
+    this.ligacoesPeloCrm.set(numero.ligacoes?.ativas ?? false);
     this.filas.definirAtual(numero.filaPadrao);
     this.dadosForm.reset({
       nome: numero.nome,
