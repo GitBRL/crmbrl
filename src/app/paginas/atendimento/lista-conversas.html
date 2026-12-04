@@ -1,4 +1,28 @@
 <div class="lista__topo">
+  @if (podeIniciar()) {
+    <div class="lista__novo">
+      <button
+        appBotao
+        type="button"
+        variante="invertido"
+        tamanho="sm"
+        class="lista__novo-texto"
+        [icone]="icones.novo"
+        (click)="novoAberto.set(true)"
+      >
+        Novo atendimento
+      </button>
+      <button
+        appBotaoIcone
+        type="button"
+        variante="invertido"
+        class="lista__novo-icone"
+        [icone]="icones.novo"
+        rotulo="Novo atendimento"
+        (click)="novoAberto.set(true)"
+      ></button>
+    </div>
+  }
   <div class="escopo" role="group" aria-label="Mostrar as conversas">
     @for (opcao of escopos(); track opcao.id) {
       <button
@@ -268,3 +292,7 @@
     }
   }
 </nav>
+
+@if (novoAberto()) {
+  <app-novo-atendimento (fechado)="fecharNovo()" />
+}

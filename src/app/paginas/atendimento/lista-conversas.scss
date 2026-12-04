@@ -22,6 +22,25 @@
   border-bottom: 1px solid var(--cor-borda);
 }
 
+.lista__novo {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.lista__novo-icone {
+  display: none;
+}
+
+@media (max-width: 480px) {
+  .lista__novo-texto {
+    display: none;
+  }
+
+  .lista__novo-icone {
+    display: inline-flex;
+  }
+}
+
 // Minhas · Sem responsável · Todas: três segmentos com o número grande e leve em cima (como
 // os indicadores do Sugar) e o rótulo embaixo; o escolhido fica invertido.
 .escopo {

@@ -285,3 +285,25 @@ export interface AutomacaoQueAvisa {
   readonly id: string;
   readonly nome: string;
 }
+
+/** Resumo de uma parte do pacote (artigos ou critérios) — R31.28. */
+export interface ResumoItensPacote {
+  readonly novos: readonly string[];
+  readonly atualizados: readonly string[];
+  readonly inativados: readonly string[];
+  readonly mantidos: number;
+}
+
+/** Resposta de `POST /sdr/pacote/previa` e `/aplicar` (R31.28). */
+export interface ResumoPacoteSdr {
+  readonly configuracao: {
+    readonly alteracoes: readonly {
+      readonly campo: string;
+      readonly antes: string;
+      readonly depois: string;
+    }[];
+  };
+  readonly artigos: ResumoItensPacote;
+  readonly criterios: ResumoItensPacote;
+  readonly avisos: readonly string[];
+}
