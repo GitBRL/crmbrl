@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 
 import { parametros, urlApi } from '../../nucleo/api/api';
 import type { HorarioDeAtendimento } from '../configuracoes/canais/canais.modelos';
@@ -26,6 +26,8 @@ export interface UsuarioDaAgenda {
   readonly avatarUrl?: string | null;
   /** `null` = o padrão (segunda a sexta, 08:00–18:00). */
   readonly horarioDeTrabalho?: HorarioDeTrabalho | null;
+  /** Estado da agenda do Google da pessoa (G11). */
+  readonly agendaGoogle?: 'CONECTADA' | 'RECONECTAR' | null;
 }
 
 export interface ItemDaAgenda {
@@ -39,11 +41,58 @@ export interface ItemDaAgenda {
   readonly responsavelId: string;
   readonly contato?: { readonly id: string; readonly nome: string } | null;
   readonly negocio?: { readonly id: string; readonly titulo: string } | null;
+  /** Link do Google Meet da reunião (G11). */
+  readonly meetLink?: string | null;
+}
+
+/** Horário em que a pessoa está ocupada na agenda do Google (G11); sem título para os outros. */
+export interface OcupadoGoogle {
+  readonly usuarioId: string;
+  readonly inicioEm: string;
+  readonly fimEm: string;
+  /** Marcado como "Ocupado" no Google o dia inteiro. */
+  readonly diaInteiro?: boolean;
+  /** Só o dono vê o título do próprio compromisso. */
+  readonly titulo?: string | null;
 }
 
 export interface RespostaDaAgenda {
   readonly usuarios: readonly UsuarioDaAgenda[];
   readonly itens: readonly ItemDaAgenda[];
+  /** Blocos `OCUPADO_GOOGLE` da API (G11), já separados dos itens. */
+  readonly ocupados?: readonly OcupadoGoogle[];
+  /** O Google não respondeu: a agenda segue sem os horários dele. */
+  readonly googleIndisponivel?: boolean;
+}
+
+/** Separa dos itens os blocos `OCUPADO_GOOGLE` (a API pode mandá-los em `itens` ou em `ocupados`). */
+export function separarOcupados(bruta: RespostaDaAgenda): RespostaDaAgenda {
+  const ocupadosNosItens: OcupadoGoogle[] = [];
+  const itens: ItemDaAgenda[] = [];
+  for (const item of bruta.itens) {
+    if ((item as { readonly tipo: string }).tipo === 'OCUPADO_GOOGLE') {
+      const { responsavelId, usuarioId, inicioEm, fimEm, titulo } = item as unknown as {
+        responsavelId?: string;
+        usuarioId?: string;
+        inicioEm: string;
+        fimEm: string;
+        titulo?: string | null;
+      };
+      ocupadosNosItens.push({
+        usuarioId: usuarioId ?? responsavelId ?? '',
+        inicioEm,
+        fimEm,
+        titulo,
+      });
+    } else {
+      itens.push(item);
+    }
+  }
+  return {
+    ...bruta,
+    itens,
+    ocupados: [...(bruta.ocupados ?? []), ...ocupadosNosItens],
+  };
 }
 
 export interface FiltrosDaAgenda {
@@ -71,15 +120,17 @@ export class AgendaApi {
 
   agenda(filtros: FiltrosDaAgenda): Promise<RespostaDaAgenda> {
     return firstValueFrom(
-      this.http.get<RespostaDaAgenda>(urlApi('atividades', 'agenda'), {
-        params: parametros({
-          de: filtros.de,
-          ate: filtros.ate,
-          usuarioIds: filtros.usuarioIds,
-          setorId: filtros.setorId,
-          tipos: filtros.tipos,
-        }),
-      }),
+      this.http
+        .get<RespostaDaAgenda>(urlApi('atividades', 'agenda'), {
+          params: parametros({
+            de: filtros.de,
+            ate: filtros.ate,
+            usuarioIds: filtros.usuarioIds,
+            setorId: filtros.setorId,
+            tipos: filtros.tipos,
+          }),
+        })
+        .pipe(map(separarOcupados)),
     );
   }
 

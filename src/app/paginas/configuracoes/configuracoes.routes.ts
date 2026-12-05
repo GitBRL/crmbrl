@@ -42,6 +42,8 @@ export const ROTAS_CONFIGURACOES: Routes = [
         ],
         children: [],
       },
+      // A notificação "Reconecte sua agenda do Google" aponta para cá: o cartão fica em Meu perfil.
+      { path: 'agenda-google', redirectTo: 'perfil' },
       secao('usuarios', () => import('./usuarios').then((m) => m.Usuarios)),
       secao('equipe', () => import('./minha-equipe').then((m) => m.MinhaEquipe)),
       secao('distribuicao', () => import('./distribuicao').then((m) => m.Distribuicao)),

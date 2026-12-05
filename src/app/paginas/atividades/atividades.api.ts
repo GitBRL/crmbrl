@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { parametros, urlApi, type Pagina } from '../../nucleo/api/api';
 import { fusoDoNavegador } from '../../nucleo/formatos';
+import type { DadosGoogleDaAtividade } from '../agenda-google/agenda-google.tipos';
 
 /**
  * Contrato das atividades com a API (crmbrl-api, `AtividadesController`; ARQUITETURA.md
@@ -33,11 +34,16 @@ export interface PessoaDaAtividade {
 export interface ConflitoDeReuniao {
   readonly id: string;
   readonly titulo: string;
+  /**
+   * `OCUPADO_GOOGLE`: horário ocupado na agenda do Google do responsável (G11); o `id` começa
+   * com `google:` e o `titulo` só é o do evento para o dono da agenda.
+   */
+  readonly tipo?: 'REUNIAO' | 'OCUPADO_GOOGLE';
   readonly inicioEm: string;
   readonly fimEm: string;
 }
 
-export interface Atividade {
+export interface Atividade extends DadosGoogleDaAtividade {
   readonly id: string;
   readonly tipo: TipoAtividade;
   readonly titulo: string;
@@ -142,6 +148,10 @@ export interface NovaAtividade {
   readonly contatoId?: string | null;
   readonly empresaId?: string | null;
   readonly negocioId?: string | null;
+  /** Reunião: gerar o link do Meet (`undefined` = o padrão da API). */
+  readonly gerarMeet?: boolean;
+  /** Reunião: o Google avisa o contato por e-mail. */
+  readonly convidarContato?: boolean;
 }
 
 /** `PATCH /atividades/:id`: só os campos enviados mudam; `null` limpa. */

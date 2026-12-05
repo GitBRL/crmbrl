@@ -1,10 +1,19 @@
 import { formatarHora } from '../../nucleo/formatos';
 import type { ConflitoDeReuniao } from '../atividades/atividades.api';
 
+/** O que ocupa o horário: o título da reunião ou, no Google, "Ocupado no Google" (ou o título do dono). */
+function rotuloDoConflito(conflito: ConflitoDeReuniao): string {
+  if (conflito.tipo !== 'OCUPADO_GOOGLE') {
+    return conflito.titulo;
+  }
+  const titulo = conflito.titulo.trim();
+  return !titulo || titulo === 'Ocupado (Google)' ? 'Ocupado no Google' : `${titulo} (Google)`;
+}
+
 /** "Reunião com a Ana (10:00 às 11:00)" de cada conflito, para o aviso e a confirmação. */
 export function linhasDeConflito(conflitos: readonly ConflitoDeReuniao[]): readonly string[] {
   return conflitos.map(
-    (c) => `${c.titulo} (${formatarHora(c.inicioEm)} às ${formatarHora(c.fimEm)})`,
+    (c) => `${rotuloDoConflito(c)} (${formatarHora(c.inicioEm)} às ${formatarHora(c.fimEm)})`,
   );
 }
 

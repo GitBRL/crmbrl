@@ -39,6 +39,7 @@ import {
   AgendaApi,
   type ItemDaAgenda,
   type RespostaDaAgenda,
+  type OcupadoGoogle,
   type UsuarioDaAgenda,
 } from './agenda.api';
 import {
@@ -58,6 +59,8 @@ import {
   limitarSobreposicao,
   posicionarBlocos,
   type Excedente,
+  type FaixaOcupada,
+  faixasOcupadas,
   somarDias,
   type BlocoPosicionado,
 } from './agenda-calculo';
@@ -76,6 +79,8 @@ export interface ColunaDaAgenda {
   readonly blocos: readonly BlocoDaAgenda[];
   readonly excedentes: readonly Excedente[];
   readonly sombras: readonly { readonly topo: number; readonly altura: number }[];
+  /** Horários ocupados no Google (G11): sem título para quem não é o dono. */
+  readonly ocupados: readonly FaixaOcupada[];
   readonly agora: number | null;
   readonly hoje: boolean;
 }
@@ -91,6 +96,8 @@ interface DiaDaLista {
   readonly chave: string;
   readonly rotulo: string;
   readonly itens: readonly LinhaDaLista[];
+  /** "Maria: 10:00 às 11:00" de cada horário ocupado no Google. */
+  readonly ocupados: readonly string[];
 }
 
 interface LinhaDaLista {
@@ -200,6 +207,7 @@ export class Agenda {
   protected readonly pessoasPossiveis = signal<readonly { id: string; nome: string }[]>([]);
 
   protected readonly resposta = signal<RespostaDaAgenda | null>(null);
+  protected readonly googleIndisponivel = computed(() => !!this.resposta()?.googleIndisponivel);
   protected readonly carregando = signal(true);
   protected readonly falha = signal<ErroApi | null>(null);
   private pedido = 0;
@@ -274,6 +282,7 @@ export class Agenda {
       return [];
     }
     const agora = this.agora();
+    const todos = resposta.ocupados ?? [];
     const montar = (
       chave: string,
       titulo: string,
@@ -281,6 +290,7 @@ export class Agenda {
       dia: Date,
       usuario: UsuarioDaAgenda | null,
       itens: readonly ItemDaAgenda[],
+      ocupados: readonly OcupadoGoogle[],
     ): ColunaDaAgenda => ({
       chave,
       titulo,
@@ -292,6 +302,7 @@ export class Agenda {
         usuario || resposta.usuarios.length === 0
           ? faixasSombreadas(usuario?.horarioDeTrabalho, dia)
           : [],
+      ocupados: faixasOcupadas(ocupados, dia),
       agora: posicaoDoAgora(agora, dia),
       hoje: chaveDoDia(dia) === chaveDoDia(agora),
     });
@@ -305,6 +316,7 @@ export class Agenda {
           dia,
           usuario,
           resposta.itens.filter((item) => item.responsavelId === usuario.id),
+          todos.filter((o) => o.usuarioId === usuario.id),
         ),
       );
     }
@@ -318,6 +330,7 @@ export class Agenda {
         dia,
         unico,
         resposta.itens,
+        unico ? todos.filter((o) => o.usuarioId === unico.id) : todos,
       ),
     );
   });
@@ -346,15 +359,29 @@ export class Agenda {
             rotulo: this.rotuloDoItem(item, nomeDaPessoa, horario),
           };
         });
-      if (itens.length > 0) {
-        dias.push({ chave, rotulo: comMaiuscula(DIA_LONGO.format(dia)), itens });
+      const ocupados = faixasOcupadas(resposta.ocupados ?? [], dia).length
+        ? (resposta.ocupados ?? [])
+            .filter((o) => faixasOcupadas([o], dia).length > 0)
+            .sort((a, b) => a.inicioEm.localeCompare(b.inicioEm))
+            .map((o) => {
+              const pessoa = this.nomeDe().get(o.usuarioId);
+              const horario = `${formatarHora(o.inicioEm)} às ${formatarHora(o.fimEm)}`;
+              const quando = o.diaInteiro ? 'dia inteiro' : horario;
+              return pessoa ? `${pessoa}: ${quando}` : quando;
+            })
+        : [];
+      if (itens.length > 0 || ocupados.length > 0) {
+        dias.push({ chave, rotulo: comMaiuscula(DIA_LONGO.format(dia)), itens, ocupados });
       }
     }
     return dias;
   });
 
   protected readonly vazio = computed(
-    () => !!this.resposta() && this.resposta()!.itens.length === 0,
+    () =>
+      !!this.resposta() &&
+      this.resposta()!.itens.length === 0 &&
+      (this.resposta()!.ocupados ?? []).length === 0,
   );
 
   constructor() {

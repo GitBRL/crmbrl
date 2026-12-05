@@ -1,6 +1,7 @@
 import type { ItemDaAgenda } from './agenda.api';
 import {
   dataNoDia,
+  faixasOcupadas,
   faixasSombreadas,
   inicioDaSemana,
   limitarSobreposicao,
@@ -127,5 +128,46 @@ describe('agenda-calculo', () => {
     const { blocos, excedentes } = limitarSobreposicao(posicionarBlocos(itens, DIA));
     expect(blocos).toHaveLength(3);
     expect(excedentes).toHaveLength(0);
+  });
+});
+
+describe('faixasOcupadas', () => {
+  const ocupado = (ini: Date, fim: Date, titulo?: string) => ({
+    usuarioId: 'u1',
+    inicioEm: ini.toISOString(),
+    fimEm: fim.toISOString(),
+    titulo,
+  });
+
+  it('posiciona em % da grade e ordena', () => {
+    const faixas = faixasOcupadas(
+      [
+        ocupado(new Date(2026, 11, 7, 15, 0), new Date(2026, 11, 7, 16, 0), 'Médico'),
+        ocupado(new Date(2026, 11, 7, 9, 0), new Date(2026, 11, 7, 10, 30)),
+      ],
+      DIA,
+    );
+    expect(faixas.map((f) => f.inicio)).toEqual([540, 900]);
+    expect(faixas[0].topo).toBeCloseTo((9 / 24) * 100);
+    expect(faixas[0].altura).toBeCloseTo((1.5 / 24) * 100);
+    expect(faixas[0].titulo).toBeNull();
+    expect(faixas[1].titulo).toBe('Médico');
+  });
+
+  it('recorta o que atravessa a meia-noite e ignora outros dias e horários inválidos', () => {
+    const faixas = faixasOcupadas(
+      [
+        ocupado(new Date(2026, 11, 7, 22, 0), new Date(2026, 11, 8, 2, 0)),
+        ocupado(new Date(2026, 11, 6, 22, 0), new Date(2026, 11, 7, 1, 0)),
+        ocupado(new Date(2026, 11, 8, 9, 0), new Date(2026, 11, 8, 10, 0)),
+        { usuarioId: 'u1', inicioEm: 'x', fimEm: 'y' },
+        ocupado(new Date(2026, 11, 7, 12, 0), new Date(2026, 11, 7, 11, 0)),
+      ],
+      DIA,
+    );
+    expect(faixas.map((f) => [f.inicio, f.fim])).toEqual([
+      [0, 60],
+      [1320, 1440],
+    ]);
   });
 });

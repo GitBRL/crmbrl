@@ -681,6 +681,53 @@ describe('Atividades', () => {
       });
     });
 
+    it('reunião com a agenda do Google conectada: Meet marcado; desmarcar manda gerarMeet false; depois de criar mostra o link', async () => {
+      const { fixture, raiz } = await criar(agenda({}));
+      digitar(campoTitulo(raiz), 'Reunião com a diretoria amanhã às 15h');
+      await estabilizar(fixture);
+      http.expectOne('/api/v1/agenda-google/conexao').flush({
+        appConfigurado: true,
+        conectada: true,
+        estado: 'CONECTADA',
+        email: 'joao@exemplo.com',
+        conectadaEm: '2026-12-01T12:00:00Z',
+        ultimoErro: null,
+      });
+      await estabilizar(fixture);
+      const caixas = raiz.querySelectorAll<HTMLInputElement>(
+        'app-criacao-rapida app-opcoes-meet input[type="checkbox"]',
+      );
+      expect(caixas).toHaveLength(2);
+      expect(caixas[0].checked).toBe(true);
+      expect(caixas[1].checked).toBe(false);
+      caixas[0].click();
+      await estabilizar(fixture);
+      enviar(raiz);
+      await estabilizar(fixture);
+      const pedido = http.expectOne((requisicao) => requisicao.method === 'POST');
+      expect(pedido.request.body).toMatchObject({ tipo: 'REUNIAO', gerarMeet: false });
+      expect(pedido.request.body).not.toHaveProperty('convidarContato');
+      pedido.flush(
+        atividade('r1', {
+          tipo: 'REUNIAO',
+          titulo: 'Reunião com a diretoria',
+          inicioEm: dia(1, 15).toISOString(),
+          fimEm: dia(1, 16).toISOString(),
+          meetLink: 'https://meet.google.com/abc-defg-hij',
+          sincronizacao: { estado: 'OK', erro: null, em: null },
+        }),
+      );
+      await estabilizar(fixture);
+      responder(agenda({}));
+      await estabilizar(fixture);
+      const criada = raiz.querySelector('[data-teste="reuniao-criada"]')!;
+      expect(texto(criada)).toContain('Reunião “Reunião com a diretoria” criada.');
+      expect(criada.querySelector<HTMLAnchorElement>('[data-teste="meet-entrar"]')?.href).toBe(
+        'https://meet.google.com/abc-defg-hij',
+      );
+      expect(texto(criada)).toContain('Na agenda do Google');
+    });
+
     it('o tipo escolhido à mão vence a frase', async () => {
       const { fixture, raiz } = await criar(agenda({}));
       const email = [
@@ -820,6 +867,29 @@ describe('Atividades', () => {
       );
       expect(texto(painel.querySelector('.detalhe__texto'))).toBe('Levar a simulação de preços.');
       expect(botao(painel, 'Concluir')).toBeDefined();
+    });
+
+    it('reunião com Meet: mostra o link, "Entrar" e o estado do envio ao Google', async () => {
+      const { painel } = await abrirPainel(
+        atividade('a9', {
+          tipo: 'REUNIAO',
+          inicioEm: dia(1, 10).toISOString(),
+          fimEm: dia(1, 11).toISOString(),
+          meetLink: 'https://meet.google.com/abc-defg-hij',
+          sincronizacao: { estado: 'OK', erro: null, em: null },
+        }),
+      );
+      const bloco = painel.querySelector('[data-teste="bloco-meet"]')!;
+      expect(texto(bloco.querySelector('[data-teste="meet-link"]'))).toBe(
+        'https://meet.google.com/abc-defg-hij',
+      );
+      expect(bloco.querySelector('[data-teste="meet-entrar"]')).not.toBeNull();
+      expect(texto(bloco)).toContain('Na agenda do Google');
+    });
+
+    it('reunião sem nada do Google: o bloco do Meet não aparece', async () => {
+      const { painel } = await abrirPainel(atividade('a10', { tipo: 'REUNIAO' }));
+      expect(painel.querySelector('[data-teste="bloco-meet"]')).toBeNull();
     });
 
     it('atividade de WhatsApp pendente com contato: botão "Conversar pelo WhatsApp" em destaque', async () => {

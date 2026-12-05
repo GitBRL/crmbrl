@@ -23,6 +23,7 @@ import { Avatar } from '../../ui/avatar/avatar';
 import { CaixaSelecao } from '../../ui/caixa-selecao/caixa-selecao';
 import { MenuAcoes, type ItemMenuAcoes } from '../../ui/menu-acoes/menu-acoes';
 import { Selo } from '../../ui/selo/selo';
+import { BlocoMeet } from '../agenda-google/bloco-meet';
 import { linkDoNegocio, quandoDaAtividade, RESULTADOS, TIPOS } from './apresentacao';
 import { vinculoDaAtividade, type Atividade } from './atividades.api';
 import { ICONE_DO_VINCULO, ROTULO_DO_VINCULO } from './seletor-vinculo';
@@ -37,7 +38,16 @@ export type AcaoItem = 'editar' | 'cancelar' | 'reabrir' | 'corrigir-resultado';
  */
 @Component({
   selector: 'app-item-atividade',
-  imports: [Avatar, CaixaSelecao, LucideClock, LucideDynamicIcon, MenuAcoes, RouterLink, Selo],
+  imports: [
+    Avatar,
+    BlocoMeet,
+    CaixaSelecao,
+    LucideClock,
+    LucideDynamicIcon,
+    MenuAcoes,
+    RouterLink,
+    Selo,
+  ],
   template: `
     <app-caixa-selecao
       class="item__caixa"
@@ -80,6 +90,9 @@ export type AcaoItem = 'editar' | 'cancelar' | 'reabrir' | 'corrigir-resultado';
           </a>
         }
       </p>
+      @if (atividade().status === 'PENDENTE' && atividade().meetLink) {
+        <app-bloco-meet compacto [dados]="atividade()" />
+      }
       @if (
         atividade().encaminhadaDe ||
         atividade().prioridade === 'ALTA' ||

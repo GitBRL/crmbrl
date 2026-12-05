@@ -174,8 +174,11 @@ export class LoginJanela {
         // Vale o retorno da conexão que este login iniciou. Um erro de `state` não traz conexão
         // (o `state` nem foi reconhecido), mas o canal e o `localStorage` são desta origem: só
         // pode ter vindo deste navegador, então encerra a espera com a mensagem de erro.
+        // `conexaoId` vazio: o serviço não tem id de conexão (agenda do Google) e o retorno também
+        // vem sem ele; como o canal é desta origem, o retorno do mesmo serviço é deste login.
         if (
           retorno.conexaoId === conexaoId ||
+          (!conexaoId && retorno.conexaoId === null) ||
           (retorno.conexaoId === null &&
             retorno.resultado === 'erro' &&
             MOTIVOS_SEM_CONEXAO.has(retorno.motivo ?? ''))

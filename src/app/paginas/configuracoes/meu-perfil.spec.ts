@@ -11,6 +11,7 @@ import {
   erroDaApiFalso,
   microtarefas,
 } from './dados-de-teste';
+import { AgendaGoogleApi } from '../agenda-google/agenda-google.api';
 import { DoisFatoresApi } from './dois-fatores.api';
 import { FOTO_MAXIMO_BYTES, MeuPerfil, problemaDaFoto } from './meu-perfil';
 
@@ -28,6 +29,8 @@ describe('MeuPerfil', () => {
           provide: DoisFatoresApi,
           useValue: { situacao: () => new Promise(() => undefined) },
         },
+        // O cartão da agenda do Google também tem o próprio spec.
+        { provide: AgendaGoogleApi, useValue: { conexao: () => new Promise(() => undefined) } },
       ],
     });
     http = TestBed.inject(HttpTestingController);

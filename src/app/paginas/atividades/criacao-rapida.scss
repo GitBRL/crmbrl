@@ -116,6 +116,23 @@
   }
 }
 
+.criacao__criada {
+  display: grid;
+  gap: var(--esp-2);
+  justify-items: start;
+  min-width: 0;
+  width: 100%;
+}
+
+.criacao__criada-titulo {
+  margin: 0;
+  font: var(--fonte-rotulo);
+}
+
+.criacao__meet {
+  min-width: 0;
+}
+
 .criacao__responsavel {
   margin: 0;
   color: var(--cor-texto-suave);

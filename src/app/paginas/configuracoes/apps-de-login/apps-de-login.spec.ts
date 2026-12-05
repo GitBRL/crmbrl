@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ErroApi } from '../../../nucleo/api/erro-api';
 import { ConfirmacaoService } from '../../../nucleo/confirmacao.service';
+import { AgendaGoogleApi } from '../../agenda-google/agenda-google.api';
 import { AppsDeLogin } from './apps-de-login';
 import { AppsDeLoginApi } from './apps-de-login.api';
 import { type AppDeLogin, haUso, resumoDoUso } from './apps-de-login.tipos';
@@ -43,10 +44,12 @@ const META = app({
 });
 const TYPEFORM = app({ aplicativo: 'TYPEFORM', nome: 'Typeform', escopos: ['forms:read'] });
 const RD = app({ aplicativo: 'RD_STATION', nome: 'RD Station' });
+const GOOGLE = app({ aplicativo: 'GOOGLE', nome: 'Google (Agenda e Meet)' });
 
 const texto = (e: Element | null | undefined) => e?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
 describe('Apps de login (Configurações)', () => {
+  let conexoesDoGoogle: ReturnType<typeof vi.fn>;
   let api: Record<'listar' | 'salvar' | 'remover', ReturnType<typeof vi.fn>>;
   let fixture: ComponentFixture<AppsDeLogin>;
   let raiz: HTMLElement;
@@ -74,13 +77,17 @@ describe('Apps de login (Configurações)', () => {
   };
 
   beforeEach(async () => {
+    conexoesDoGoogle = vi.fn(() => Promise.resolve([]));
     api = {
-      listar: vi.fn(() => Promise.resolve([RD, META, TYPEFORM])),
+      listar: vi.fn(() => Promise.resolve([GOOGLE, RD, META, TYPEFORM])),
       salvar: vi.fn(),
       remover: vi.fn(() => Promise.resolve()),
     };
     TestBed.configureTestingModule({
-      providers: [{ provide: AppsDeLoginApi, useValue: api }],
+      providers: [
+        { provide: AppsDeLoginApi, useValue: api },
+        { provide: AgendaGoogleApi, useValue: { conexoes: conexoesDoGoogle } },
+      ],
     });
     fixture = TestBed.createComponent(AppsDeLogin);
     raiz = fixture.nativeElement;
@@ -91,7 +98,12 @@ describe('Apps de login (Configurações)', () => {
 
   it('mostra os três apps na ordem Meta, Typeform, RD Station, com a situação e o uso', () => {
     const nomes = Array.from(raiz.querySelectorAll('.app__nome')).map(texto);
-    expect(nomes).toEqual(['Meta (Facebook, Instagram e Messenger)', 'Typeform', 'RD Station']);
+    expect(nomes).toEqual([
+      'Meta (Facebook, Instagram e Messenger)',
+      'Typeform',
+      'RD Station',
+      'Google (Agenda e Meet)',
+    ]);
     expect(texto(cartao('META'))).toContain('Configurado');
     expect(texto(cartao('META').querySelector('[data-teste="uso"]'))).toBe('3 conexões, 1 canal');
     expect(texto(cartao('TYPEFORM'))).toContain('Não configurado');
@@ -233,6 +245,74 @@ describe('Apps de login (Configurações)', () => {
     await esperar();
     expect(api.remover).toHaveBeenCalledWith('META');
     expect(texto(cartao('META'))).toContain('Não configurado');
+  });
+
+  it('Google: passo a passo, endereço de retorno, logotipo e Client ID que termina em .apps.googleusercontent.com', async () => {
+    const cartaoGoogle = cartao('GOOGLE');
+    expect(texto(cartaoGoogle)).toContain('Google Calendar API');
+    expect(texto(cartaoGoogle)).toContain('URIs de redirecionamento autorizados');
+    expect(texto(cartaoGoogle)).toContain(GOOGLE.enderecoDeRetorno);
+    expect(cartaoGoogle.querySelector('app-logotipo-aplicativo img')?.getAttribute('src')).toBe(
+      '/assets/integracoes/google.svg',
+    );
+    expect(cartaoGoogle.querySelector('[data-teste="webhook-meta"]')).toBeNull();
+    await digitar(campo('GOOGLE', 0), '12345-abc');
+    await digitar(campo('GOOGLE', 1), 'segredo');
+    await enviar('GOOGLE');
+    expect(texto(cartaoGoogle)).toContain('termina em .apps.googleusercontent.com');
+    expect(api.salvar).not.toHaveBeenCalled();
+    api.salvar.mockResolvedValue({
+      ...GOOGLE,
+      configurado: true,
+      clientId: '1-a.apps.googleusercontent.com',
+    });
+    await digitar(campo('GOOGLE', 0), '1-a.apps.googleusercontent.com');
+    await enviar('GOOGLE');
+    expect(api.salvar).toHaveBeenCalledWith('GOOGLE', {
+      clientId: '1-a.apps.googleusercontent.com',
+      segredo: 'segredo',
+    });
+  });
+
+  it('Google configurado: o Admin vê quem conectou a agenda e quem precisa reconectar', async () => {
+    TestBed.resetTestingModule();
+    conexoesDoGoogle = vi.fn(() =>
+      Promise.resolve([
+        {
+          usuario: { id: 'u1', nome: 'Ana Souza' },
+          email: 'ana@exemplo.com',
+          estado: 'CONECTADA',
+          conectadaEm: '2026-12-01T12:00:00Z',
+          ultimoErro: null,
+        },
+        {
+          usuario: { id: 'u2', nome: 'Bruno Lima' },
+          email: null,
+          estado: 'RECONECTAR',
+          conectadaEm: null,
+          ultimoErro: 'invalid_grant',
+        },
+      ]),
+    );
+    api.listar.mockResolvedValue([
+      { ...GOOGLE, configurado: true, clientId: '1-a.apps.googleusercontent.com' },
+    ]);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AppsDeLoginApi, useValue: api },
+        { provide: AgendaGoogleApi, useValue: { conexoes: conexoesDoGoogle } },
+      ],
+    });
+    fixture = TestBed.createComponent(AppsDeLogin);
+    raiz = fixture.nativeElement;
+    fixture.detectChanges();
+    await esperar();
+    const lista = texto(raiz.querySelector('[data-teste="conexoes-google"]'));
+    expect(lista).toContain('Ana Souza');
+    expect(lista).toContain('Conectada');
+    expect(lista).toContain('Bruno Lima');
+    expect(lista).toContain('Reconectar');
+    expect(lista).toContain('invalid_grant');
   });
 
   it('erro ao carregar mostra "Tentar de novo"', async () => {

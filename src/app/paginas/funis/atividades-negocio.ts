@@ -1,3 +1,4 @@
+import { BlocoMeet } from '../agenda-google/bloco-meet';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -61,6 +62,7 @@ export function proximaPendente(atividades: readonly Atividade[]): Atividade | n
 @Component({
   selector: 'app-atividades-negocio',
   imports: [
+    BlocoMeet,
     Botao,
     CaixaSelecao,
     CampoData,
@@ -177,6 +179,9 @@ export function proximaPendente(atividades: readonly Atividade[]): Atividade | n
                     }
                     · {{ atividade.responsavel.nome }}
                   </p>
+                  @if (atividade.meetLink) {
+                    <app-bloco-meet compacto [dados]="{ meetLink: atividade.meetLink }" />
+                  }
                 </div>
               </li>
             }

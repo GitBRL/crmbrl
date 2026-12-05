@@ -19,6 +19,8 @@ import { CampoTexto } from '../../ui/campo-texto/campo-texto';
 import { Dica } from '../../ui/dica/dica';
 import { GrupoOpcoes, type OpcaoGrupo } from '../../ui/grupo-opcoes/grupo-opcoes';
 import { SessaoService } from '../../nucleo/sessao/sessao.service';
+import { BlocoMeet } from '../agenda-google/bloco-meet';
+import { OpcoesMeet } from '../agenda-google/opcoes-meet';
 import { AgendaApi, type ConflitoDeReuniao } from '../agenda/agenda.api';
 import { avisoDeConflitos, linhasDeConflito } from '../agenda/conflitos';
 import { comMaiuscula, quandoDaAtividade, TIPOS, TIPOS_DA_AGENDA } from './apresentacao';
@@ -69,7 +71,7 @@ export function horaDoFim(inicio: string | null, minutos = DURACAO_REUNIAO_MIN):
  */
 @Component({
   selector: 'app-criacao-rapida',
-  imports: [Botao, CampoData, CampoTexto, Dica, GrupoOpcoes, SeletorVinculo],
+  imports: [BlocoMeet, Botao, CampoData, CampoTexto, Dica, GrupoOpcoes, OpcoesMeet, SeletorVinculo],
   template: `
     <form
       class="criacao"
@@ -142,8 +144,35 @@ export function horaDoFim(inicio: string | null, minutos = DURACAO_REUNIAO_MIN):
         </div>
         <app-seletor-vinculo class="criacao__vinculo" [(vinculo)]="vinculo" />
       </div>
+      @if (ehReuniao()) {
+        <app-opcoes-meet
+          class="criacao__meet"
+          [responsavelId]="predefinicao()?.responsavelId ?? null"
+          [(gerarMeet)]="gerarMeet"
+          [(convidarContato)]="convidarContato"
+        />
+      }
       @if (responsavelDaAgenda(); as nome) {
         <p class="criacao__responsavel">Responsável: {{ nome }}</p>
+      }
+      @if (reuniaoCriada(); as reuniao) {
+        <div class="criacao__criada" data-teste="reuniao-criada">
+          <p class="criacao__criada-titulo">Reunião “{{ reuniao.titulo }}” criada.</p>
+          <app-bloco-meet
+            [dados]="reuniao"
+            [atividadeId]="reuniao.id"
+            (atualizar)="atualizarReuniaoCriada()"
+          />
+          <button
+            appBotao
+            type="button"
+            variante="neutro"
+            tamanho="sm"
+            (click)="reuniaoCriada.set(null)"
+          >
+            Fechar
+          </button>
+        </div>
       }
       @if (conflitos().length > 0) {
         <div class="criacao__conflito" role="alert">
@@ -192,7 +221,12 @@ export class CriacaoRapida {
   /** Hora do fim da reunião ("11:00"); `null` = uma hora depois do início. */
   protected readonly fim = signal<string | null>(null);
   protected readonly vinculo = signal<Vinculo | null>(null);
+  /** Opções do Meet (`null` = o padrão da API). */
+  protected readonly gerarMeet = signal<boolean | null>(null);
+  protected readonly convidarContato = signal<boolean | null>(null);
   protected readonly enviando = signal(false);
+  /** A reunião que acabou de ir para a agenda do Google: mostra o Meet e o estado do envio. */
+  protected readonly reuniaoCriada = signal<Atividade | null>(null);
   /** Reuniões que se sobrepõem, mostradas antes de confirmar (a segunda tentativa cria). */
   protected readonly conflitos = signal<readonly ConflitoDeReuniao[]>([]);
   protected readonly linhasDeConflito = computed(() => linhasDeConflito(this.conflitos()));
@@ -334,6 +368,9 @@ export class CriacaoRapida {
       if (atividade.conflitos?.length && !this.conflitosConfirmados) {
         this.avisos.atencao(avisoDeConflitos(atividade.conflitos), { chave: 'reuniao-conflito' });
       }
+      this.reuniaoCriada.set(
+        atividade.tipo === 'REUNIAO' && atividade.sincronizacao ? atividade : null,
+      );
       this.limpar();
       this.criada.emit(atividade);
       this.focar();
@@ -351,6 +388,21 @@ export class CriacaoRapida {
       }
     } finally {
       this.enviando.set(false);
+    }
+  }
+
+  protected async atualizarReuniaoCriada(): Promise<void> {
+    const atual = this.reuniaoCriada();
+    if (!atual) {
+      return;
+    }
+    try {
+      const nova = await this.api.obter(atual.id);
+      if (this.reuniaoCriada()?.id === atual.id) {
+        this.reuniaoCriada.set(nova);
+      }
+    } catch {
+      // Mantém o que está na tela; o bloco tenta de novo.
     }
   }
 
@@ -437,6 +489,10 @@ export class CriacaoRapida {
       ...(tipo === 'REUNIAO' ? { inicioEm: iso, fimEm } : { venceEm: iso }),
       ...vinculoParaCriar(this.vinculo()),
       ...(this.predefinicao() ? { responsavelId: this.predefinicao()!.responsavelId } : {}),
+      ...(tipo === 'REUNIAO' && this.gerarMeet() !== null ? { gerarMeet: this.gerarMeet()! } : {}),
+      ...(tipo === 'REUNIAO' && this.convidarContato() !== null
+        ? { convidarContato: this.convidarContato()! }
+        : {}),
     };
   }
 
@@ -467,6 +523,8 @@ export class CriacaoRapida {
     this.quandoManual.set(false);
     this.fim.set(null);
     this.vinculo.set(null);
+    this.gerarMeet.set(null);
+    this.convidarContato.set(null);
     this.limparConflitos();
     this.erroTitulo.set(null);
     this.erroQuando.set(null);
