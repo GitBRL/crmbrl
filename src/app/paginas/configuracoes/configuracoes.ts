@@ -68,6 +68,8 @@ const RESUMO_DA_SECAO: Readonly<Record<string, string>> = {
 
     :host {
       display: grid;
+      // Uma coluna que nunca passa da largura da tela: sem isso, o conteúdo largo de uma seção alarga a coluna e a página rola na horizontal.
+      grid-template-columns: minmax(0, 1fr);
       gap: var(--esp-6);
       min-width: 0;
     }

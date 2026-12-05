@@ -63,6 +63,8 @@ import {
   type Vinculo,
 } from './atividades.api';
 import { avisoDeConflitos } from '../agenda/conflitos';
+import { BlocoMeet } from '../agenda-google/bloco-meet';
+import { OpcoesMeet } from '../agenda-google/opcoes-meet';
 import { horaDoFim } from './criacao-rapida';
 import { SeletorVinculo } from './seletor-vinculo';
 
@@ -85,6 +87,7 @@ export interface MudancaAtividade {
   imports: [
     AreaTexto,
     Avatar,
+    BlocoMeet,
     Botao,
     BotaoLigar,
     BotaoWhatsapp,
@@ -95,6 +98,7 @@ export interface MudancaAtividade {
     Esqueleto,
     GrupoOpcoes,
     MenuAcoes,
+    OpcoesMeet,
     PainelLateral,
     ReactiveFormsModule,
     ResultadoReuniaoModal,
@@ -230,6 +234,9 @@ export class DetalheAtividade {
   });
   protected readonly tipoEditado = signal<TipoAtividade>('TAREFA');
   protected readonly vinculo = signal<Vinculo | null>(null);
+  /** Opções do Meet na edição (`null` = o padrão). */
+  protected readonly gerarMeet = signal<boolean | null>(null);
+  protected readonly convidarContato = signal<boolean | null>(null);
   /** Só quem vê outras pessoas (líder, C-level, Admin) troca o responsável. */
   protected readonly podeTrocarResponsavel = computed(() =>
     this.sessao.permite((permissoes) => permissoes.verUsuarios !== 'PROPRIOS'),
@@ -341,6 +348,8 @@ export class DetalheAtividade {
     });
     this.tipoEditado.set(this.formulario.controls.tipo.value);
     this.vinculo.set(vinculoDaAtividade(atividade));
+    this.gerarMeet.set(atividade.gerarMeet ?? null);
+    this.convidarContato.set(atividade.convidarContato ?? null);
     this.erroGeral.set(null);
     this.editando.set(true);
     if (this.podeTrocarResponsavel() && this.responsaveis().length === 0) {
@@ -348,6 +357,22 @@ export class DetalheAtividade {
         .responsaveis()
         .then((lista) => this.responsaveis.set(lista))
         .catch(() => this.responsaveis.set([]));
+    }
+  }
+
+  /** Recarrega a atividade sem trocar o painel por "carregando" (estado do envio ao Google). */
+  protected async atualizarGoogle(): Promise<void> {
+    const id = this.atividadeId();
+    if (!id || this.editando()) {
+      return;
+    }
+    try {
+      const atual = await this.api.obter(id);
+      if (this.atividadeId() === id) {
+        this.atividade.set(atual);
+      }
+    } catch {
+      // Mantém o que está na tela; o próximo ciclo tenta de novo.
     }
   }
 
@@ -418,6 +443,10 @@ export class DetalheAtividade {
         : { venceEm: localParaIso(quando, 'data-hora') }),
       ...(responsavelId && responsavelId !== atividade.responsavel.id ? { responsavelId } : {}),
       ...(vinculoMudou ? vinculoParaAlterar(vinculo) : {}),
+      ...(tipo === 'REUNIAO' && this.gerarMeet() !== null ? { gerarMeet: this.gerarMeet()! } : {}),
+      ...(tipo === 'REUNIAO' && this.convidarContato() !== null
+        ? { convidarContato: this.convidarContato()! }
+        : {}),
     };
   }
 

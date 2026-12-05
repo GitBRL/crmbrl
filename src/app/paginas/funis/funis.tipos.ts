@@ -331,6 +331,8 @@ export interface AtividadeLinhaDoTempo {
   readonly fimEm: string | null;
   readonly concluidaEm: string | null;
   readonly responsavel: { readonly id: string; readonly nome: string };
+  /** Link do Google Meet da reunião (G11). */
+  readonly meetLink?: string | null;
 }
 
 export interface RegistroLinhaDoTempo {
@@ -357,6 +359,8 @@ export interface Atividade {
   readonly resultadoReuniao?: 'COMPARECEU' | 'NAO_COMPARECEU' | 'REMARCADA' | null;
   readonly responsavel: ResumoUsuario;
   readonly concluidaEm?: string | null;
+  /** Link do Google Meet da reunião (G11). */
+  readonly meetLink?: string | null;
   readonly negocio?: {
     readonly id: string;
     readonly titulo: string;

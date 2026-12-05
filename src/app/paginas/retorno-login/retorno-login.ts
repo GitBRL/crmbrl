@@ -65,7 +65,7 @@ export const FECHAR_ESTA_JANELA = new InjectionToken<() => void>('FECHAR_ESTA_JA
           </p>
         }
         <div class="acesso-acoes">
-          <a appBotao routerLink="/integracoes" variante="invertido" tamanho="lg">Voltar ao CRM</a>
+          <a appBotao [routerLink]="destino()" variante="invertido" tamanho="lg">Voltar ao CRM</a>
         </div>
       </div>
     </app-moldura-acesso>
@@ -90,6 +90,10 @@ export class RetornoLogin {
       motivo: this.motivoDaUrl(),
       mensagem: this.mensagemDaUrl(),
     }),
+  );
+  /** O Google (agenda) volta ao Meu perfil; os demais, às integrações. */
+  protected readonly destino = computed(() =>
+    this.retorno()?.app === 'google' ? '/configuracoes/perfil' : '/integracoes',
   );
   protected readonly motivo = computed(() => {
     const r = this.retorno();

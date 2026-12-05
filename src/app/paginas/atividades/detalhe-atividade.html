@@ -104,6 +104,13 @@
                 formControlName="responsavelId"
               />
             }
+            @if (tipoEditado() === 'REUNIAO') {
+              <app-opcoes-meet
+                [responsavelId]="formulario.controls.responsavelId.value"
+                [(gerarMeet)]="gerarMeet"
+                [(convidarContato)]="convidarContato"
+              />
+            }
             <app-seletor-vinculo [vinculo]="vinculo()" (vinculoChange)="vinculo.set($event)" />
             <app-area-texto
               rotulo="Descrição"
@@ -168,6 +175,14 @@
                   coluna
                 />
               </div>
+            }
+
+            @if (atividade.tipo === 'REUNIAO') {
+              <app-bloco-meet
+                [dados]="atividade"
+                [atividadeId]="atividade.id"
+                (atualizar)="atualizarGoogle()"
+              />
             }
 
             @if (atividade.encaminhadaDe; as origem) {

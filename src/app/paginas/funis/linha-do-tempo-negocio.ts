@@ -1,3 +1,4 @@
+import { BlocoMeet } from '../agenda-google/bloco-meet';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -116,6 +117,7 @@ interface ItemLinha {
   readonly quandoCompleto: string;
   readonly iso: string;
   readonly tom: 'neutro' | 'sucesso' | 'perda' | 'atividade' | 'atrasada';
+  readonly meet?: string | null;
 }
 
 function paraItem(registro: RegistroLinhaDoTempo): ItemLinha {
@@ -168,6 +170,7 @@ function paraItem(registro: RegistroLinhaDoTempo): ItemLinha {
     quandoCompleto,
     iso: registro.ocorridoEm,
     tom: atividade.atrasada && atividade.status === 'PENDENTE' ? 'atrasada' : 'atividade',
+    meet: atividade.status === 'PENDENTE' ? (atividade.meetLink ?? null) : null,
   };
 }
 
@@ -178,7 +181,7 @@ function paraItem(registro: RegistroLinhaDoTempo): ItemLinha {
  */
 @Component({
   selector: 'app-linha-do-tempo-negocio',
-  imports: [Botao, Esqueleto, EstadoVazio, FiltrosPilula, LucideDynamicIcon],
+  imports: [BlocoMeet, Botao, Esqueleto, EstadoVazio, FiltrosPilula, LucideDynamicIcon],
   template: `
     <app-filtros-pilula
       rotulo="Mostrar na linha do tempo"
@@ -228,6 +231,9 @@ function paraItem(registro: RegistroLinhaDoTempo): ItemLinha {
                   item.quando
                 }}</time>
               </p>
+              @if (item.meet) {
+                <app-bloco-meet compacto [dados]="{ meetLink: item.meet }" />
+              }
             </div>
           </li>
         }

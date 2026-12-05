@@ -1,4 +1,4 @@
-import type { HorarioDeTrabalho, ItemDaAgenda } from './agenda.api';
+import type { HorarioDeTrabalho, ItemDaAgenda, OcupadoGoogle } from './agenda.api';
 
 /**
  * Cálculos puros da grade da agenda (sem Angular): posição e altura dos blocos, colunas para
@@ -229,6 +229,48 @@ export function faixasSombreadas(
     topo: ((s.inicio - GRADE_INICIO) / total) * 100,
     altura: ((s.fim - s.inicio) / total) * 100,
   }));
+}
+
+export interface FaixaOcupada {
+  readonly topo: number;
+  readonly altura: number;
+  readonly inicio: number;
+  readonly fim: number;
+  readonly titulo: string | null;
+}
+
+/**
+ * Faixas "Ocupado (Google)" de UM dia, em % da altura da grade. Recorta ao dia e à grade e
+ * descarta o que não toca o dia; horários inválidos são ignorados.
+ */
+export function faixasOcupadas(
+  ocupados: readonly OcupadoGoogle[],
+  dia: Date,
+): readonly FaixaOcupada[] {
+  const total = GRADE_FIM - GRADE_INICIO;
+  const comeco = inicioDoDia(dia).getTime();
+  const fimDoDia = somarDias(inicioDoDia(dia), 1).getTime();
+  const faixas: FaixaOcupada[] = [];
+  for (const ocupado of ocupados) {
+    const de = new Date(ocupado.inicioEm).getTime();
+    const ate = new Date(ocupado.fimEm).getTime();
+    if (Number.isNaN(de) || Number.isNaN(ate) || ate <= de || ate <= comeco || de >= fimDoDia) {
+      continue;
+    }
+    const inicio = Math.max(0, Math.round((de - comeco) / 60000));
+    const fim = Math.min(GRADE_FIM, Math.round((Math.min(ate, fimDoDia) - comeco) / 60000));
+    const a = Math.max(inicio, GRADE_INICIO);
+    if (fim > a) {
+      faixas.push({
+        topo: ((a - GRADE_INICIO) / total) * 100,
+        altura: ((fim - a) / total) * 100,
+        inicio: a,
+        fim,
+        titulo: ocupado.titulo ?? null,
+      });
+    }
+  }
+  return faixas.sort((x, y) => x.inicio - y.inicio);
 }
 
 /** Posição da linha do "agora" em % da grade, ou `null` fora do dia ou da grade. */

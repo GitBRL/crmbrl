@@ -8,14 +8,20 @@ import type { LoginIniciado, ResultadoDoRetorno } from '../facebook.tipos';
 export type { LoginIniciado, ResultadoDoRetorno };
 
 /** O nome do serviço na URL de retorno (`/retorno-login?app=…`, `/integracoes?<app>=…`). */
-export type ServicoDeLogin = 'facebook' | 'typeform' | 'rd-station';
+export type ServicoDeLogin = 'facebook' | 'typeform' | 'rd-station' | 'google';
 
-export const SERVICOS_DE_LOGIN: readonly ServicoDeLogin[] = ['facebook', 'typeform', 'rd-station'];
+export const SERVICOS_DE_LOGIN: readonly ServicoDeLogin[] = [
+  'facebook',
+  'typeform',
+  'rd-station',
+  'google',
+];
 
 export const NOME_DO_SERVICO: Readonly<Record<ServicoDeLogin, string>> = {
   facebook: 'Facebook',
   typeform: 'Typeform',
   'rd-station': 'RD Station',
+  google: 'Google',
 };
 
 export type ModoDeLogin = 'janela' | 'pagina';
@@ -75,6 +81,8 @@ const MOTIVOS: Readonly<Record<string, string>> = {
   app_nao_cadastrado:
     'O app deste serviço ainda não foi cadastrado em Configurações > Apps de login.',
   access_denied: 'O acesso foi negado no serviço.',
+  escopo_negado:
+    'Você não marcou a permissão de ver e editar eventos da agenda. Conecte de novo e deixe essa caixa marcada.',
 };
 
 export function motivoDoLogin(motivo: string | null, servico: ServicoDeLogin): string {

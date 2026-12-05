@@ -109,6 +109,11 @@
       texto="Ajuste o setor ou as pessoas nos filtros."
     />
   } @else {
+    @if (googleIndisponivel()) {
+      <p class="aviso-google" role="status" data-teste="google-indisponivel">
+        Não conseguimos consultar o Google agora. A agenda segue sem os horários ocupados de lá.
+      </p>
+    }
     @if (legenda().length > 0) {
       <ul class="legenda" aria-label="Cor de cada pessoa">
         @for (pessoa of legenda(); track pessoa.nome) {
@@ -149,6 +154,17 @@
                 </li>
               }
             </ul>
+            @if (dia.ocupados.length) {
+              <ul
+                class="lista__ocupados"
+                aria-label="Ocupado no Google"
+                data-teste="lista-ocupados"
+              >
+                @for (texto of dia.ocupados; track $index) {
+                  <li>Ocupado (Google) · {{ texto }}</li>
+                }
+              </ul>
+            }
           </section>
         } @empty {
           <app-estado-vazio
@@ -219,6 +235,20 @@
                     [style.height.%]="sombra.altura"
                   ></span>
                 }
+                @for (faixa of coluna.ocupados; track $index) {
+                  <span
+                    class="coluna__ocupado"
+                    data-teste="ocupado-google"
+                    [style.top.%]="faixa.topo"
+                    [style.height.%]="faixa.altura"
+                    [attr.title]="
+                      faixa.titulo ? 'Ocupado (Google): ' + faixa.titulo : 'Ocupado (Google)'
+                    "
+                    ><span class="coluna__ocupado-texto">{{
+                      faixa.titulo ?? 'Ocupado (Google)'
+                    }}</span></span
+                  >
+                }
                 @if (faixaDaSelecao(coluna); as faixa) {
                   <span
                     class="coluna__selecao"
@@ -282,8 +312,9 @@
         </div>
       </div>
       <p class="rodape-grade">
-        Horas sombreadas ficam fora do horário de trabalho. Arraste um compromisso pendente para
-        mudar o horário; para fazer isso pelo teclado, abra o compromisso e use “Editar”.
+        Horas sombreadas ficam fora do horário de trabalho; as listradas estão ocupadas na agenda do
+        Google. Arraste um compromisso pendente para mudar o horário; para fazer isso pelo teclado,
+        abra o compromisso e use “Editar”.
       </p>
     }
   }

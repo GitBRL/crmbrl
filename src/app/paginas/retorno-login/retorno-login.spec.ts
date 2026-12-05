@@ -79,4 +79,19 @@ describe('RetornoLogin (/retorno-login)', () => {
     expect(fechou).toBe(0);
     expect(raiz.textContent).toContain('Nada por aqui');
   });
+
+  it('Google: sem conexão na URL, volta ao Meu perfil e explica o escopo negado', async () => {
+    const raiz = await abrir({ app: 'google', resultado: 'erro', motivo: 'escopo_negado' });
+    expect(raiz.querySelector('a[href="/configuracoes/perfil"]')?.textContent).toContain(
+      'Voltar ao CRM',
+    );
+    expect(raiz.textContent).toContain('ver e editar eventos');
+    expect(fechou).toBe(1);
+  });
+
+  it('Google conectado: avisa a janela e diz que pode fechar', async () => {
+    const raiz = await abrir({ app: 'google', resultado: 'conectado' });
+    expect(raiz.querySelector('[data-teste="pode-fechar"]')?.textContent).toContain('Pronto!');
+    expect(raiz.textContent).toContain('Google conectado');
+  });
 });

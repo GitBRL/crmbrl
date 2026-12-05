@@ -102,6 +102,35 @@ describe('LinhaDoTempoNegocio', () => {
     expect(raiz.querySelectorAll('.item')).toHaveLength(1);
   });
 
+  it('reunião pendente com Meet mostra "Entrar no Meet"; sem Meet ou concluída, não', async () => {
+    const pendente: RegistroLinhaDoTempo = {
+      ...REUNIAO,
+      atividade: {
+        ...REUNIAO.atividade!,
+        id: 'a2',
+        status: 'PENDENTE',
+        meetLink: 'https://meet.google.com/abc-defg-hij',
+      },
+    };
+    const concluida: RegistroLinhaDoTempo = {
+      ...REUNIAO,
+      atividade: { ...REUNIAO.atividade!, meetLink: 'https://meet.google.com/zzz-zzzz-zzz' },
+    };
+    const fixture = TestBed.createComponent(LinhaDoTempoNegocio);
+    fixture.componentRef.setInput('negocioId', 'n1');
+    fixture.detectChanges();
+    http
+      .expectOne((req) => req.url === '/api/v1/negocios/n1/linha-do-tempo')
+      .flush({ itens: [pendente, concluida], total: 2, pagina: 1, porPagina: 20 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const links = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>(
+      '[data-teste="meet-compacto"]',
+    );
+    expect(links).toHaveLength(1);
+    expect(links[0].href).toBe('https://meet.google.com/abc-defg-hij');
+  });
+
   it('resumos antigos com o código da regra aparecem sem ele', async () => {
     const fixture = TestBed.createComponent(LinhaDoTempoNegocio);
     fixture.componentRef.setInput('negocioId', 'n1');

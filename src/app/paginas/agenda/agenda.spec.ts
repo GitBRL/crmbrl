@@ -130,6 +130,79 @@ describe('Agenda', () => {
     expect(raiz().querySelectorAll('.bloco')).toHaveLength(2);
   });
 
+  describe('horários ocupados no Google (G11)', () => {
+    const ocupado = (
+      usuarioId: string,
+      ini: [number, number],
+      fim: [number, number],
+      titulo?: string,
+    ) => ({ usuarioId, inicioEm: em(...ini), fimEm: em(...fim), titulo });
+
+    it('visão Dia: faixa listrada só na coluna da pessoa, sem título para os outros', async () => {
+      await abrir({
+        ...resposta([reuniao('a', ANA.id, [9, 0], [10, 0])]),
+        ocupados: [
+          ocupado(ANA.id, [13, 0], [14, 0]),
+          ocupado(BRUNO.id, [15, 0], [16, 0], 'Dentista'),
+        ],
+      });
+      const colunas = raiz().querySelectorAll('.coluna');
+      const faixaAna = colunas[0].querySelectorAll<HTMLElement>('[data-teste="ocupado-google"]');
+      expect(faixaAna).toHaveLength(1);
+      expect(parseFloat(faixaAna[0].style.top)).toBeCloseTo((13 / 24) * 100);
+      expect(parseFloat(faixaAna[0].style.height)).toBeCloseTo((1 / 24) * 100);
+      expect(texto(faixaAna[0])).toBe('Ocupado (Google)');
+      expect(faixaAna[0].title).toBe('Ocupado (Google)');
+      const faixaBruno = colunas[1].querySelector('[data-teste="ocupado-google"]')!;
+      expect(texto(faixaBruno)).toBe('Dentista');
+    });
+
+    it('sem compromissos e só com ocupados, ainda mostra a grade', async () => {
+      await abrir({ ...resposta([]), ocupados: [ocupado(ANA.id, [13, 0], [14, 0])] });
+      expect(raiz().querySelector('.grade')).not.toBeNull();
+      expect(raiz().querySelector('.dica-vazia')).toBeNull();
+    });
+
+    it('a API pode mandar o bloco OCUPADO_GOOGLE dentro de itens', async () => {
+      const bloco = {
+        id: 'g1',
+        tipo: 'OCUPADO_GOOGLE',
+        usuarioId: ANA.id,
+        inicioEm: em(11, 0),
+        fimEm: em(12, 0),
+      } as unknown as ItemDaAgenda;
+      await abrir(resposta([bloco, reuniao('a', ANA.id, [9, 0], [10, 0])]));
+      const colunas = raiz().querySelectorAll('.coluna');
+      expect(colunas[0].querySelectorAll('.bloco')).toHaveLength(1);
+      expect(colunas[0].querySelectorAll('[data-teste="ocupado-google"]')).toHaveLength(1);
+    });
+
+    it('visão Lista: linha "Ocupado (Google)" com a pessoa e o horário', async () => {
+      await abrir(
+        {
+          ...resposta([reuniao('a', ANA.id, [9, 0], [10, 0])]),
+          ocupados: [ocupado(ANA.id, [13, 0], [14, 0])],
+        },
+        'lista',
+      );
+      const linha = raiz().querySelector('[data-teste="lista-ocupados"] li')!;
+      expect(texto(linha)).toContain('Ocupado (Google)');
+      expect(texto(linha)).toContain('Ana Souza');
+      expect(texto(linha)).toContain('13:00 às 14:00');
+    });
+
+    it('Google indisponível: aviso discreto e a agenda continua', async () => {
+      await abrir({
+        ...resposta([reuniao('a', ANA.id, [9, 0], [10, 0])]),
+        googleIndisponivel: true,
+      });
+      expect(texto(raiz().querySelector('[data-teste="google-indisponivel"]'))).toContain(
+        'Não conseguimos consultar o Google',
+      );
+      expect(raiz().querySelectorAll('.bloco')).toHaveLength(1);
+    });
+  });
+
   it('visão Lista mostra os compromissos em texto e abre o detalhe', async () => {
     await abrir(resposta([reuniao('a', ANA.id, [9, 0], [10, 0])]), 'lista');
     expect(raiz().querySelector('.grade')).toBeNull();

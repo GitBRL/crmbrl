@@ -20,6 +20,7 @@ import { Cartao } from '../../../ui/cartao/cartao';
 import { CampoSenha } from '../../../ui/campo-senha/campo-senha';
 import { CampoTexto, type ValorCampoTexto } from '../../../ui/campo-texto/campo-texto';
 import { Selo } from '../../../ui/selo/selo';
+import { ConexoesGoogle } from '../../agenda-google/conexoes-google';
 import { LogotipoAplicativo } from '../../integracoes/comum/logotipo-aplicativo';
 import { ValorUnico } from '../../integracoes/comum/valor-unico';
 import { AppsDeLoginApi } from './apps-de-login.api';
@@ -27,8 +28,10 @@ import {
   type AppDeLogin,
   avisoDoPainelDaMeta,
   haUso,
+  ARQUIVO_DO_LOGOTIPO,
   LOGOTIPO_DO_APP,
   resumoDoUso,
+  SUFIXO_CLIENT_ID_GOOGLE,
   TEXTOS_DOS_APPS,
   type UsoDoApp,
   valoresDoPainelDaMeta,
@@ -54,6 +57,7 @@ const NOMES_DAS_PERMISSOES: Readonly<Record<string, string>> = {
   imports: [
     Botao,
     Cartao,
+    ConexoesGoogle,
     CampoSenha,
     CampoTexto,
     LogotipoAplicativo,
@@ -69,7 +73,11 @@ const NOMES_DAS_PERMISSOES: Readonly<Record<string, string>> = {
         [attr.data-teste]="'app-' + app().aplicativo"
       >
         <header class="app__cabecalho">
-          <app-logotipo-aplicativo [aplicativo]="logotipo()" tamanho="md" />
+          <app-logotipo-aplicativo
+            [aplicativo]="logotipo()"
+            [arquivo]="arquivoDoLogotipo()"
+            tamanho="md"
+          />
           <div class="app__titulo">
             <h3 class="app__nome" [id]="idTitulo()">{{ app().nome }}</h3>
             <p class="app__uso" data-teste="uso">{{ uso() }}</p>
@@ -231,6 +239,10 @@ const NOMES_DAS_PERMISSOES: Readonly<Record<string, string>> = {
           </section>
         }
 
+        @if (app().aplicativo === 'GOOGLE' && app().configurado) {
+          <app-conexoes-google [versao]="app().atualizadoEm" />
+        }
+
         <details class="app__como">
           <summary>Como criar o app</summary>
           <ol class="app__passos">
@@ -270,6 +282,9 @@ export class CartaoAppDeLogin {
   protected readonly meta = computed(() => this.app().aplicativo === 'META');
   protected readonly textos = computed(() => TEXTOS_DOS_APPS[this.app().aplicativo]);
   protected readonly logotipo = computed(() => LOGOTIPO_DO_APP[this.app().aplicativo]);
+  protected readonly arquivoDoLogotipo = computed(
+    () => ARQUIVO_DO_LOGOTIPO[this.app().aplicativo] ?? null,
+  );
   protected readonly idTitulo = computed(() => `app-login-${this.app().aplicativo}`);
   protected readonly uso = computed(() => resumoDoUso(this.app().emUso));
   protected readonly painel = computed(() =>
@@ -306,6 +321,9 @@ export class CartaoAppDeLogin {
     }
     if (this.meta() && !/^\d{1,40}$/.test(id)) {
       return 'O ID do app da Meta tem só números.';
+    }
+    if (this.app().aplicativo === 'GOOGLE' && !id.endsWith(SUFIXO_CLIENT_ID_GOOGLE)) {
+      return `O Client ID do Google termina em ${SUFIXO_CLIENT_ID_GOOGLE}.`;
     }
     return null;
   });

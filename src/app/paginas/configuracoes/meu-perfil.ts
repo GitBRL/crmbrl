@@ -29,6 +29,7 @@ import { CampoSenha } from '../../ui/campo-senha/campo-senha';
 import { CampoTexto } from '../../ui/campo-texto/campo-texto';
 import { Cartao } from '../../ui/cartao/cartao';
 import { Selo } from '../../ui/selo/selo';
+import { CartaoAgendaGoogle } from '../agenda-google/cartao-agenda-google';
 import { CartaoDoisFatores } from './cartao-dois-fatores';
 import { ConfiguracoesApi } from './configuracoes.api';
 import { HorarioDeTrabalho } from './horario-de-trabalho';
@@ -72,6 +73,7 @@ export function problemaDaFoto(arquivo: Pick<File, 'type' | 'size'>): string | n
     CampoSenha,
     CampoTexto,
     Cartao,
+    CartaoAgendaGoogle,
     CartaoDoisFatores,
     CartaoPush,
     ConectarAo3c,

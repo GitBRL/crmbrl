@@ -3,7 +3,7 @@
  * Meta, do Typeform e do RD Station, cadastrado uma vez e usado por todos os assistentes.
  */
 
-export type AplicativoDeLogin = 'META' | 'TYPEFORM' | 'RD_STATION';
+export type AplicativoDeLogin = 'META' | 'TYPEFORM' | 'RD_STATION' | 'GOOGLE';
 
 export interface UsoDoApp {
   readonly conexoes: number;
@@ -39,13 +39,27 @@ export interface DadosDoApp {
   readonly confirmarTroca?: boolean;
 }
 
-export const ORDEM_DOS_APPS: readonly AplicativoDeLogin[] = ['META', 'TYPEFORM', 'RD_STATION'];
+export const ORDEM_DOS_APPS: readonly AplicativoDeLogin[] = [
+  'META',
+  'TYPEFORM',
+  'RD_STATION',
+  'GOOGLE',
+];
+
+/** O Client ID de um app do Google termina assim (G11). */
+export const SUFIXO_CLIENT_ID_GOOGLE = '.apps.googleusercontent.com';
+
+/** Arquivo do logotipo dos apps que não estão no catálogo de aplicativos de integração. */
+export const ARQUIVO_DO_LOGOTIPO: Partial<Readonly<Record<AplicativoDeLogin, string>>> = {
+  GOOGLE: '/assets/integracoes/google.svg',
+};
 
 /** Qual logotipo do catálogo de aplicativos representa cada app de login. */
 export const LOGOTIPO_DO_APP = {
   META: 'FACEBOOK_LEAD_ADS',
   TYPEFORM: 'TYPEFORM',
   RD_STATION: 'RD_STATION',
+  GOOGLE: null,
 } as const;
 
 export interface TextosDoApp {
@@ -94,6 +108,21 @@ export const TEXTOS_DOS_APPS: Readonly<Record<AplicativoDeLogin, TextosDoApp>> =
       'Cole o endereço de retorno acima como URL de callback.',
       'Copie o Client ID e o Client secret do aplicativo.',
       'Cole os dois nos campos acima e salve.',
+    ],
+  },
+  GOOGLE: {
+    rotuloDoId: 'Client ID',
+    rotuloDoSegredo: 'Client secret',
+    ondeFica:
+      'Google Cloud, em APIs e serviços > Credenciais, na credencial do tipo Aplicativo da Web.',
+    ondeCadastrarRetorno: 'URIs de redirecionamento autorizados, na credencial do Google Cloud.',
+    passos: [
+      'No console.cloud.google.com, crie um projeto (ou use um existente) e ative a Google Calendar API em APIs e serviços > Biblioteca.',
+      'Em Tela de consentimento OAuth, escolha Interna se a sua empresa usa o Google Workspace (não exige verificação) ou Externa e adicione as pessoas em Usuários de teste.',
+      'Adicione o escopo .../auth/calendar.events (ver e editar eventos).',
+      'Em Credenciais, crie um ID do cliente OAuth do tipo Aplicativo da Web e cole o endereço de retorno acima em URIs de redirecionamento autorizados.',
+      'Copie o Client ID (termina em .apps.googleusercontent.com) e o Client secret para os campos acima e salve.',
+      'Cada pessoa conecta a própria agenda em Configurações > Meu perfil.',
     ],
   },
 };

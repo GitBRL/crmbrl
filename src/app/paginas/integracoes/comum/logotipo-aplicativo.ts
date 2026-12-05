@@ -10,7 +10,7 @@ import { type AplicativoIntegracao, logotipoDoAplicativo } from '../tipos';
  */
 @Component({
   selector: 'app-logotipo-aplicativo',
-  template: `<img [src]="arquivo()" alt="" loading="lazy" decoding="async" draggable="false" />`,
+  template: `<img [src]="origem()" alt="" loading="lazy" decoding="async" draggable="false" />`,
   styles: `
     :host {
       display: inline-flex;
@@ -48,9 +48,14 @@ import { type AplicativoIntegracao, logotipoDoAplicativo } from '../tipos';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LogotipoAplicativo {
-  readonly aplicativo = input.required<AplicativoIntegracao>();
+  readonly aplicativo = input<AplicativoIntegracao | null>(null);
+  /** Arquivo próprio, para quem não está no catálogo de aplicativos (ex.: o Google). */
+  readonly arquivo = input<string | null>(null);
   readonly tamanho = input<'sm' | 'md' | 'lg'>('sm');
 
-  protected readonly arquivo = computed(() => logotipoDoAplicativo(this.aplicativo()));
+  protected readonly origem = computed(() => {
+    const aplicativo = this.aplicativo();
+    return this.arquivo() ?? (aplicativo ? logotipoDoAplicativo(aplicativo) : '');
+  });
   protected readonly classe = computed(() => `logotipo--${this.tamanho()}`);
 }

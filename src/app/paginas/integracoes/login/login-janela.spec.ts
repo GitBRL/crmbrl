@@ -176,6 +176,32 @@ describe('LoginJanela', () => {
     expect(janela?.close).toHaveBeenCalled();
   });
 
+  it('serviço sem id de conexão (agenda do Google): vale o retorno do mesmo serviço, sem conexão', async () => {
+    iniciar.mockResolvedValue({
+      conexaoId: '',
+      urlDialogo: DIALOGO,
+      expiraEm: '2026-12-05T13:10:00Z',
+      enderecoDeRetorno: 'https://crm/retorno',
+    });
+    const resultado = servico().entrar(pedido({ app: 'google' }));
+    await new Promise((r) => setTimeout(r, 20));
+    const canal = new BroadcastChannel(CANAL_DO_LOGIN);
+    canal.postMessage({ app: 'typeform', resultado: 'conectado' });
+    canal.postMessage({ app: 'google', resultado: 'erro', motivo: 'escopo_negado' });
+    const feito = await resultado;
+    canal.close();
+    expect(feito).toEqual({
+      tipo: 'concluido',
+      retorno: {
+        app: 'google',
+        resultado: 'erro',
+        conexaoId: null,
+        motivo: 'escopo_negado',
+        mensagem: null,
+      },
+    });
+  });
+
   it('reserva por localStorage: o evento storage da conexão certa conclui; o da errada, não', async () => {
     const resultado = servico().entrar(pedido());
     await new Promise((r) => setTimeout(r, 10));
