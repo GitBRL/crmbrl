@@ -31,6 +31,13 @@ export class SdrAtendimentoApi {
     );
   }
 
+  /** "Reiniciar a IA": zera os tokens e as mensagens da IA na conversa e a IA volta a atender. */
+  reiniciar(conversaId: string): Promise<EstadoDoSdr> {
+    return firstValueFrom(
+      this.http.post<EstadoDoSdr>(urlApi('sdr', 'conversas', conversaId, 'reiniciar'), {}),
+    );
+  }
+
   /** Envia a sugestão ao lead como a pessoa; com `texto`, a versão editada. */
   aprovarSugestao(sugestaoId: string, texto?: string): Promise<EstadoDoSdr> {
     return firstValueFrom(

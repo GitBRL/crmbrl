@@ -121,6 +121,8 @@ export interface EstadoDoSdr {
   readonly acoes: {
     readonly assumir: boolean;
     readonly devolver: boolean;
+    /** Zerar os tokens e as mensagens da IA nesta conversa (opcional: a API antiga não manda). */
+    readonly reiniciar?: boolean;
     readonly aprovarSugestao: boolean;
     readonly descartarSugestao: boolean;
   };
