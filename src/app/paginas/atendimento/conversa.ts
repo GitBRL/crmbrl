@@ -212,7 +212,9 @@ export class Conversa {
 
   /** O SDR com IA nesta conversa (situação, sugestão pendente, decisões); nulo até carregar. */
   protected readonly sdr = signal<EstadoDoSdr | null>(null);
-  protected readonly acaoSdr = signal<'assumir' | 'devolver' | 'enviar' | 'descartar' | null>(null);
+  protected readonly acaoSdr = signal<
+    'assumir' | 'devolver' | 'reiniciar' | 'enviar' | 'descartar' | null
+  >(null);
   /** O selo "IA atendendo" do cabeçalho: o estado mais novo do SDR, ou o que veio com a conversa. */
   protected readonly seloSdr = computed<SdrDaConversa | null>(() => {
     const estado = this.sdr();
@@ -831,6 +833,23 @@ export class Conversa {
     }
   }
 
+  protected async reiniciarIa(): Promise<void> {
+    if (this.acaoSdr()) {
+      return;
+    }
+    const id = this.conversaId();
+    const confirmou = await this.confirmacao.confirmar({
+      titulo: 'Reiniciar a IA nesta conversa?',
+      mensagem:
+        'Os contadores de tokens e de mensagens da IA nesta conversa voltam a zero e a IA volta a atender este lead. O histórico e a qualificação continuam.',
+      confirmar: 'Reiniciar a IA',
+      executar: () => this.executarSdr('reiniciar', () => this.sdrApi.reiniciar(id)),
+    });
+    if (confirmou) {
+      this.avisos.sucesso('IA reiniciada: os contadores da conversa voltaram a zero.');
+    }
+  }
+
   protected async enviarSugestao(texto: string | undefined): Promise<void> {
     const sugestao = this.sugestao();
     if (!sugestao || this.acaoSdr()) {
@@ -862,7 +881,7 @@ export class Conversa {
    * mostrá-lo; as ações sem modal avisam aqui.
    */
   private async executarSdr(
-    nome: 'assumir' | 'devolver' | 'enviar' | 'descartar',
+    nome: 'assumir' | 'devolver' | 'reiniciar' | 'enviar' | 'descartar',
     acao: () => Promise<EstadoDoSdr>,
   ): Promise<void> {
     this.acaoSdr.set(nome);
