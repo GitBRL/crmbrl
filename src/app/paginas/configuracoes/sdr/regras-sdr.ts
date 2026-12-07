@@ -256,7 +256,7 @@ export function erroDeFaixas(quente: number, morno: number): string | null {
                   tipo="number"
                   [minimo]="0"
                   [maximo]="365"
-                  dica="Quem foi prospectado há menos dias que isto é ignorado."
+                  dica="Quem foi prospectado há menos dias que isto é ignorado. Use 0 para poder prospectar o mesmo contato mais de uma vez no dia."
                   [erro]="erroIntervaloDias() ?? erroDoCampo('prospeccao.intervaloMinimoDias')"
                   [(valor)]="intervaloDias"
                 />
