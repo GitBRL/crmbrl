@@ -36,7 +36,17 @@ describe('regras puras da prospecção (R31.27)', () => {
     );
     expect(erroDoHorario(horarioDeEnvioPadrao())).toBeNull();
     expect(horarioTemDia(horarioDeEnvioPadrao())).toBe(true);
-    expect(horarioDeEnvioPadrao().dias['1']).toEqual([{ inicio: '09:00', fim: '18:00' }]);
+    // Qualquer horário: todos os dias, 24 horas.
+    expect(Object.keys(horarioDeEnvioPadrao().dias).sort()).toEqual([
+      '0',
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+    ]);
+    expect(horarioDeEnvioPadrao().dias['0']).toEqual([{ inicio: '00:00', fim: '24:00' }]);
   });
 
   it('progresso, ações permitidas por situação e duração', () => {
